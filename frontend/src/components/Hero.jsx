@@ -216,6 +216,9 @@ function Hero() {
                 src={heroPhoto.url}
                 alt={heroPhoto.alt || portfolioData.name}
                 className="hero-photo-img"
+                loading="eager"
+                fetchPriority="high"
+                decoding="async"
               />
             </div>
           </motion.div>

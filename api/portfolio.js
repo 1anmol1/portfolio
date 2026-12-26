@@ -42,6 +42,7 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === "GET") {
+      res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
       let data = await Portfolio.findOne();
       if (!data) {
         data = await Portfolio.create(defaultPortfolioData);

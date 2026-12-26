@@ -1,13 +1,15 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Home from "./pages/Home.jsx";
-import ProjectDetail from "./pages/ProjectDetail.jsx";
-import EntityDetail from "./pages/EntityDetail.jsx";
-import Admin from "./pages/Admin.jsx";
 import ScrollToTop from "./components/ScrollToTop.jsx";
-import { defaultPortfolioData } from "./data/portfolioData";
-import { fetchPortfolio } from "./utils/api";
+import { defaultPortfolioData, normalizePortfolioData } from "./data/portfolioData";
+import { fetchPortfolio, getCachedPortfolio, setCachedPortfolio } from "./utils/api";
 import "./App.css";
+
+// Code-split secondary & admin routes so visitors never download admin code on initial load
+const ProjectDetail = lazy(() => import("./pages/ProjectDetail.jsx"));
+const EntityDetail = lazy(() => import("./pages/EntityDetail.jsx"));
+const Admin = lazy(() => import("./pages/Admin.jsx"));
 
 export const ThemeContext = React.createContext({
   theme: "light",
@@ -24,10 +26,46 @@ export const PortfolioContext = React.createContext({
 
 const THEME_KEY = "portfolio-theme-v2";
 
+function PageSkeleton() {
+  return (
+    <div className="skeleton-shell" role="status" aria-label="Loading">
+      <div className="skeleton-nav container">
+        <div className="skeleton-block sk-brand" />
+        <div className="skeleton-nav-links">
+          <div className="skeleton-block sk-nav-link" />
+          <div className="skeleton-block sk-nav-link" />
+          <div className="skeleton-block sk-nav-link" />
+          <div className="skeleton-block sk-nav-link" />
+        </div>
+        <div className="skeleton-block sk-btn" />
+      </div>
+      <div className="container skeleton-hero">
+        <div className="skeleton-hero-copy">
+          <div className="skeleton-block sk-eyebrow" />
+          <div className="skeleton-block sk-title" />
+          <div className="skeleton-block sk-subtitle" />
+          <div className="skeleton-block sk-line" />
+          <div className="skeleton-block sk-line is-short" />
+          <div className="skeleton-stats">
+            <div className="skeleton-block sk-stat" />
+            <div className="skeleton-block sk-stat" />
+            <div className="skeleton-block sk-stat" />
+            <div className="skeleton-block sk-stat" />
+          </div>
+        </div>
+        <div className="skeleton-block sk-photo" />
+      </div>
+    </div>
+  );
+}
+
 function App() {
-  const [portfolioData, setPortfolioData] = useState(defaultPortfolioData);
-  const [dbMeta, setDbMeta] = useState({ source: "default", dbConnected: false });
-  const [loading, setLoading] = useState(true);
+  // Instant first paint from cached portfolio (stale-while-revalidate), falling back to defaults immediately
+  const [portfolioData, setPortfolioData] = useState(() => {
+    const cached = getCachedPortfolio();
+    return cached ? normalizePortfolioData(cached) : defaultPortfolioData;
+  });
+  const [dbMeta, setDbMeta] = useState({ source: "cache", dbConnected: false });
 
   const [theme, setTheme] = useState(() => {
     return localStorage.getItem(THEME_KEY) || "light";
@@ -52,10 +90,12 @@ function App() {
     const { data, meta } = await fetchPortfolio();
     setPortfolioData(data);
     setDbMeta(meta);
+    if (meta?.source === "mongodb" || meta?.dbConnected) {
+      setCachedPortfolio(data);
+    }
     if (!localStorage.getItem(THEME_KEY) && data?.defaultTheme) {
       setTheme(data.defaultTheme);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -64,46 +104,6 @@ function App() {
 
   const toggleTheme = () => setTheme((t) => (t === "light" ? "dark" : "light"));
 
-  if (loading) {
-    return (
-      <div className="skeleton-shell" role="status" aria-label="Loading">
-        <div className="skeleton-nav container">
-          <div className="skeleton-block sk-brand" />
-          <div className="skeleton-nav-links">
-            <div className="skeleton-block sk-nav-link" />
-            <div className="skeleton-block sk-nav-link" />
-            <div className="skeleton-block sk-nav-link" />
-            <div className="skeleton-block sk-nav-link" />
-          </div>
-          <div className="skeleton-block sk-btn" />
-        </div>
-
-        <div className="container skeleton-hero">
-          <div className="skeleton-hero-copy">
-            <div className="skeleton-block sk-eyebrow" />
-            <div className="skeleton-block sk-title" />
-            <div className="skeleton-block sk-subtitle" />
-            <div className="skeleton-block sk-line" />
-            <div className="skeleton-block sk-line" />
-            <div className="skeleton-block sk-line is-short" />
-            <div className="skeleton-actions">
-              <div className="skeleton-block sk-cta" />
-              <div className="skeleton-block sk-cta is-alt" />
-            </div>
-            <div className="skeleton-stats">
-              <div className="skeleton-block sk-stat" />
-              <div className="skeleton-block sk-stat" />
-              <div className="skeleton-block sk-stat" />
-              <div className="skeleton-block sk-stat" />
-            </div>
-          </div>
-
-          <div className="skeleton-block sk-photo" />
-        </div>
-      </div>
-    );
-  }
-
   return (
     <PortfolioContext.Provider
       value={{ portfolioData, setPortfolioData, dbMeta, setDbMeta, reloadPortfolio }}
@@ -111,15 +111,17 @@ function App() {
       <ThemeContext.Provider value={{ theme, toggleTheme }}>
         <BrowserRouter>
           <ScrollToTop />
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/project/:id" element={<ProjectDetail />} />
-            <Route path="/education/:id" element={<EntityDetail type="education" />} />
-            <Route path="/experience/:id" element={<EntityDetail type="experience" />} />
-            <Route path="/achievement/:id" element={<EntityDetail type="achievement" />} />
-            <Route path="/section/:sectionId/:itemId" element={<EntityDetail type="custom" />} />
-            <Route path="/admin/anmolpatiladmin/access44" element={<Admin />} />
-          </Routes>
+          <Suspense fallback={<PageSkeleton />}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/project/:id" element={<ProjectDetail />} />
+              <Route path="/education/:id" element={<EntityDetail type="education" />} />
+              <Route path="/experience/:id" element={<EntityDetail type="experience" />} />
+              <Route path="/achievement/:id" element={<EntityDetail type="achievement" />} />
+              <Route path="/section/:sectionId/:itemId" element={<EntityDetail type="custom" />} />
+              <Route path="/admin/anmolpatiladmin/access44" element={<Admin />} />
+            </Routes>
+          </Suspense>
         </BrowserRouter>
       </ThemeContext.Provider>
     </PortfolioContext.Provider>

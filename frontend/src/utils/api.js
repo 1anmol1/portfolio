@@ -1,7 +1,26 @@
 import { defaultPortfolioData, normalizePortfolioData } from "../data/portfolioData";
 
 const LOCAL_DATA_KEY = "portfolio-cms-local-data-v1";
+const PUBLIC_CACHE_KEY = "portfolio-public-cache-v1";
 const ADMIN_TOKEN_KEY = "portfolio-admin-token";
+
+export const getCachedPortfolio = () => {
+  try {
+    const raw = localStorage.getItem(PUBLIC_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+export const setCachedPortfolio = (data) => {
+  try {
+    if (!data) return;
+    localStorage.setItem(PUBLIC_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota errors (e.g., many inline base64 images)
+  }
+};
 
 export const getApiBase = () => {
   if (process.env.REACT_APP_API_URL) {
@@ -162,6 +181,7 @@ export async function savePortfolio(data, token, logAction = "SAVE") {
       throw new Error(json.message || "Failed to save portfolio.");
     }
     clearLocalDraft();
+    setCachedPortfolio(json);
     return {
       data: normalizePortfolioData(json),
       meta: json._meta || { source: "mongodb", dbConnected: true },

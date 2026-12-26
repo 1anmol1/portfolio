@@ -186,6 +186,7 @@ app.get("/api/auth/verify", (req, res) => {
 
 app.get("/api/portfolio", async (req, res) => {
   try {
+    res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
     if (!isDbConnected()) {
       return res.json({
         ...defaultPortfolioData,
