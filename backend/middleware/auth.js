@@ -5,11 +5,11 @@ const getSecret = () => {
 };
 
 const getAdminUsername = () => {
-  return (process.env.ADMIN_USERNAME || "anmol").trim();
+  return (process.env.ADMIN_USERNAME || "").trim();
 };
 
 const getAdminPassword = () => {
-  return process.env.ADMIN_PASSWORD || "admin123";
+  return process.env.ADMIN_PASSWORD || "";
 };
 
 const isUsingDefaultPassword = () => !process.env.ADMIN_PASSWORD || !process.env.ADMIN_USERNAME;
@@ -69,8 +69,11 @@ const requireAdmin = (req, res, next) => {
 };
 
 const checkCredentials = (username, password) => {
-  const userOk = safeEqual(String(username || "").trim().toLowerCase(), getAdminUsername().toLowerCase());
-  const passOk = safeEqual(password, getAdminPassword());
+  const targetUser = getAdminUsername();
+  const targetPass = getAdminPassword();
+  if (!targetUser || !targetPass) return false;
+  const userOk = safeEqual(String(username || "").trim(), targetUser);
+  const passOk = safeEqual(String(password || ""), targetPass);
   return userOk && passOk;
 };
 

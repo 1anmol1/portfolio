@@ -118,7 +118,7 @@ function App() {
             <Route path="/experience/:id" element={<EntityDetail type="experience" />} />
             <Route path="/achievement/:id" element={<EntityDetail type="achievement" />} />
             <Route path="/section/:sectionId/:itemId" element={<EntityDetail type="custom" />} />
-            <Route path="/admin" element={<Admin />} />
+            <Route path="/admin/anmolpatiladmin/access44" element={<Admin />} />
           </Routes>
         </BrowserRouter>
       </ThemeContext.Provider>
