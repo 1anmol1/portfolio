@@ -93,16 +93,27 @@ function Hero() {
             {portfolioData.name}
           </motion.h1>
 
-          {portfolioData.role && (
-            <motion.div
-              className="hero-role-line"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.14 }}
-            >
-              <span className="hero-current-pill">{portfolioData.role}</span>
-            </motion.div>
-          )}
+          {portfolioData.role && (() => {
+            const roleParts = String(portfolioData.role).split("|").map((s) => s.trim()).filter(Boolean);
+            return (
+              <motion.div
+                className="hero-role-line"
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.14 }}
+              >
+                {roleParts.length >= 2 ? (
+                  <span className="hero-current-pill hero-role-split">
+                    <span className="hero-role-primary">{roleParts[0]}</span>
+                    <span className="hero-role-sep" aria-hidden="true"> | </span>
+                    <span className="hero-role-secondary">{roleParts.slice(1).join(" | ")}</span>
+                  </span>
+                ) : (
+                  <span className="hero-current-pill">{portfolioData.role}</span>
+                )}
+              </motion.div>
+            );
+          })()}
 
           {portfolioData.tagline && (
             <motion.p

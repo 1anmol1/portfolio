@@ -771,6 +771,8 @@ h1, h2, h3, h4 {
 .hero-flip-window {
   display: inline-grid;
   align-items: center;
+  justify-items: start;
+  text-align: left;
   overflow: hidden;
   min-height: 1.3em;
 }
@@ -781,6 +783,7 @@ h1, h2, h3, h4 {
   pointer-events: none;
   white-space: nowrap;
   font-weight: 700;
+  text-align: left;
 }
 
 .hero-flip-word {
@@ -788,6 +791,7 @@ h1, h2, h3, h4 {
   display: inline-block;
   white-space: nowrap;
   font-weight: 700;
+  text-align: left;
 }
 
 .hero-dot {
@@ -831,12 +835,21 @@ h1, h2, h3, h4 {
 }
 
 .hero-current-pill {
-  font-size: 0.95rem;
+  font-size: 0.96rem;
   font-weight: 600;
   color: var(--text-2);
   background: none;
   border: none;
   padding: 0;
+}
+
+.hero-role-split {
+  display: inline;
+}
+
+.hero-role-secondary {
+  color: var(--text-1);
+  font-weight: 600;
 }
 
 .hero-tagline {
@@ -2985,29 +2998,40 @@ h1, h2, h3, h4 {
   }
 
   .hero-content {
-    text-align: center;
+    text-align: left;
   }
 
   .hero-eyebrow,
   .hero-location-row {
-    margin-left: auto;
-    margin-right: auto;
+    margin-left: 0;
+    margin-right: 0;
   }
 
   .hero-role-line,
   .hero-actions {
-    justify-content: center;
+    justify-content: flex-start;
+  }
+
+  .hero-role-split {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .hero-role-sep {
+    display: none;
   }
 
   .hero-tagline,
   .hero-sub {
-    margin-left: auto;
-    margin-right: auto;
+    margin-left: 0;
+    margin-right: 0;
   }
 
   .hero-mini-stats {
     grid-template-columns: repeat(2, 1fr);
-    margin: 0 auto;
+    margin: 0;
   }
 
   .section-head-row {
