@@ -17,6 +17,7 @@ import {
   EyeOff,
   FolderGit2,
   GraduationCap,
+  History,
   Layers,
   LayoutDashboard,
   Lock,
@@ -36,6 +37,7 @@ import { PortfolioContext, ThemeContext } from "../App";
 import { makeId, normalizePortfolioData } from "../data/portfolioData";
 import {
   checkHealth,
+  fetchActivityLogs,
   getStoredToken,
   loginAdmin,
   savePortfolio,
@@ -65,6 +67,7 @@ const TABS = [
   { id: "skills", label: "Skills", icon: Wrench },
   { id: "achievements", label: "Achievements", icon: Trophy },
   { id: "contact", label: "Contact & Footer", icon: Mail },
+  { id: "logs", label: "Activity Logs", icon: History },
 ];
 
 export default function Admin() {
@@ -85,8 +88,18 @@ export default function Admin() {
   const [saving, setSaving] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [logs, setLogs] = useState([]);
+  const [loadingLogs, setLoadingLogs] = useState(false);
   const [toast, setToast] = useState(null);
   const importRef = useRef(null);
+
+  const loadLogs = async (authToken = token) => {
+    if (!authToken) return;
+    setLoadingLogs(true);
+    const list = await fetchActivityLogs(authToken);
+    setLogs(list);
+    setLoadingLogs(false);
+  };
 
   const showToast = (message, type = "success") => {
     setToast({ message, type });
@@ -124,6 +137,13 @@ export default function Admin() {
       setDraft(JSON.parse(JSON.stringify(portfolioData)));
     }
   }, [portfolioData, dirty]);
+
+  useEffect(() => {
+    if (authed && activeTab === "logs") {
+      loadLogs();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authed, activeTab]);
 
   const updateDraft = (patch) => {
     setDraft((prev) => ({ ...prev, ...patch }));
@@ -167,6 +187,7 @@ export default function Admin() {
         showToast(res.warning, "warning");
       } else {
         showToast("All changes saved and published to MongoDB!", "success");
+        loadLogs();
       }
     } catch (err) {
       if (err.message === "UNAUTHORIZED") {
@@ -195,14 +216,55 @@ export default function Admin() {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
-        const parsed = JSON.parse(String(reader.result));
-        setDraft(normalizePortfolioData(parsed));
-        setDirty(true);
-        showToast("JSON imported into draft. Click Save & Publish to apply.", "success");
-      } catch {
-        showToast("Invalid JSON file.", "error");
+        const parsedRaw = JSON.parse(String(reader.result));
+        const unwrapped =
+          parsedRaw && typeof parsedRaw === "object" && parsedRaw.data && typeof parsedRaw.data === "object" && !parsedRaw.projects
+            ? parsedRaw.data
+            : parsedRaw;
+
+        if (!unwrapped || typeof unwrapped !== "object" || Array.isArray(unwrapped)) {
+          showToast("Invalid backup JSON structure. Expected a portfolio object.", "error");
+          return;
+        }
+
+        // Strip MongoDB immutable/meta fields cleanly before normalizing and publishing
+        const cleaned = { ...unwrapped };
+        delete cleaned._id;
+        delete cleaned.__v;
+        delete cleaned._meta;
+        delete cleaned.createdAt;
+        delete cleaned.updatedAt;
+
+        const normalized = normalizePortfolioData(cleaned);
+        setDraft(normalized);
+        setSaving(true);
+        try {
+          const res = await savePortfolio(normalized, token, "IMPORT_JSON");
+          setPortfolioData(res.data);
+          setDbMeta(res.meta);
+          setDraft(JSON.parse(JSON.stringify(res.data)));
+          setDirty(false);
+          if (res.warning) {
+            showToast(`Backup imported locally: ${res.warning}`, "warning");
+          } else {
+            showToast("Backup JSON imported and published directly to MongoDB!", "success");
+          }
+          loadLogs();
+        } catch (err) {
+          if (err.message === "UNAUTHORIZED") {
+            handleLogout();
+            setLoginError("Session expired. Please sign in again.");
+          } else {
+            setDirty(true);
+            showToast(err.message || "Loaded JSON into draft, but failed to publish.", "error");
+          }
+        } finally {
+          setSaving(false);
+        }
+      } catch (parseErr) {
+        showToast(`Could not read JSON file: ${parseErr.message}`, "error");
       }
     };
     reader.readAsText(file);
@@ -1572,6 +1634,96 @@ export default function Admin() {
                     />
                   </div>
                 </div>
+              </div>
+            </div>
+          )}
+          {/* ===================== ACTIVITY LOGS ===================== */}
+          {activeTab === "logs" && (
+            <div>
+              <div className="admin-section-header">
+                <div>
+                  <h2>Activity Logs</h2>
+                  <p>History of logins, saves, backup JSON imports, resume uploads, and image uploads.</p>
+                </div>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-primary"
+                  disabled={loadingLogs}
+                  onClick={() => loadLogs()}
+                >
+                  {loadingLogs ? "Refreshing..." : "Refresh Logs"}
+                </button>
+              </div>
+
+              <div className="admin-card">
+                {logs.length === 0 ? (
+                  <p style={{ fontSize: "0.88rem", color: "var(--text-3)" }}>
+                    {loadingLogs ? "Loading activity logs..." : "No activity recorded yet."}
+                  </p>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                    {logs.map((entry, idx) => (
+                      <div
+                        key={entry._id || idx}
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "flex-start",
+                          gap: 14,
+                          padding: "12px 14px",
+                          borderRadius: 12,
+                          border: "1px solid var(--border)",
+                          background: "var(--surface-2)",
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <div>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3 }}>
+                            <span
+                              style={{
+                                fontFamily: "'JetBrains Mono', monospace",
+                                fontSize: "0.68rem",
+                                fontWeight: 700,
+                                padding: "2px 8px",
+                                borderRadius: 6,
+                                background:
+                                  entry.action === "IMPORT_JSON"
+                                    ? "var(--amber-soft)"
+                                    : entry.action === "LOGIN"
+                                    ? "var(--green-soft)"
+                                    : "var(--accent-soft)",
+                                color:
+                                  entry.action === "IMPORT_JSON"
+                                    ? "var(--amber)"
+                                    : entry.action === "LOGIN"
+                                    ? "var(--green)"
+                                    : "var(--accent)",
+                              }}
+                            >
+                              {entry.action}
+                            </span>
+                            <strong style={{ fontSize: "0.9rem" }}>{entry.summary}</strong>
+                          </div>
+                          {entry.details && (
+                            <div style={{ fontSize: "0.78rem", color: "var(--text-2)" }}>
+                              {entry.details}
+                            </div>
+                          )}
+                        </div>
+                        <span
+                          style={{
+                            fontFamily: "'JetBrains Mono', monospace",
+                            fontSize: "0.72rem",
+                            color: "var(--text-3)",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {entry.createdAt ? new Date(entry.createdAt).toLocaleString() : ""}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}

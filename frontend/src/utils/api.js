@@ -113,11 +113,27 @@ export async function verifyAdminToken(token) {
   }
 }
 
-export async function savePortfolio(data, token) {
-  const cleanPayload = { ...data };
+export async function fetchActivityLogs(token) {
+  if (!token) return [];
+  try {
+    const res = await fetch(`${getApiBase()}/api/logs`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return [];
+    const json = await res.json();
+    return Array.isArray(json) ? json : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function savePortfolio(data, token, logAction = "SAVE") {
+  const cleanPayload = { ...data, _logAction: logAction };
   delete cleanPayload._meta;
   delete cleanPayload._id;
   delete cleanPayload.__v;
+  delete cleanPayload.createdAt;
+  delete cleanPayload.updatedAt;
 
   // Always update local copy so preview stays responsive even offline
   try {

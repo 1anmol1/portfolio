@@ -7,6 +7,7 @@ const fs = require("fs");
 const crypto = require("crypto");
 const Portfolio = require("./models/Portfolio");
 const ResumeAsset = require("./models/ResumeAsset");
+const ActivityLog = require("./models/ActivityLog");
 const defaultPortfolioData = require("./models/defaultPortfolioData");
 const {
   signToken,
@@ -78,6 +79,30 @@ if (isUsingDefaultPassword()) {
 
 const isDbConnected = () => mongoose.connection.readyState === 1;
 
+const writeActivityLog = async ({ action, summary, details = "", actor = "admin" }) => {
+  if (!isDbConnected()) return;
+  try {
+    await ActivityLog.create({ action, summary, details, actor });
+  } catch (err) {
+    console.warn("Activity log write failed:", err.message);
+  }
+};
+
+const summarizeChangedKeys = (prevDoc, nextDoc) => {
+  if (!prevDoc) return "Initial portfolio save";
+  const prevObj = typeof prevDoc.toObject === "function" ? prevDoc.toObject() : prevDoc;
+  const ignore = new Set(["_id", "__v", "_meta", "createdAt", "updatedAt"]);
+  const changed = [];
+  const keys = new Set([...Object.keys(prevObj || {}), ...Object.keys(nextDoc || {})]);
+  for (const key of keys) {
+    if (ignore.has(key)) continue;
+    if (JSON.stringify(prevObj?.[key]) !== JSON.stringify(nextDoc?.[key])) {
+      changed.push(key);
+    }
+  }
+  return changed.length > 0 ? `Updated: ${changed.slice(0, 8).join(", ")}${changed.length > 8 ? ` (+${changed.length - 8} more)` : ""}` : "No field changes detected";
+};
+
 const stripMongoMeta = (doc) => {
   if (!doc) return null;
   const obj = typeof doc.toObject === "function" ? doc.toObject() : { ...doc };
@@ -139,6 +164,11 @@ app.post("/api/auth/login", (req, res) => {
   }
   clearLoginRateLimit(ip);
   const token = signToken({ role: "admin", username: String(username || "").trim() });
+  writeActivityLog({
+    action: "LOGIN",
+    summary: "Admin signed in",
+    details: `IP: ${ip}`,
+  });
   res.json({
     token,
     defaultPasswordWarning: isUsingDefaultPassword(),
@@ -176,12 +206,26 @@ app.get("/api/portfolio", async (req, res) => {
   }
 });
 
+app.get("/api/logs", requireAdmin, async (req, res) => {
+  try {
+    if (!isDbConnected()) return res.json([]);
+    const logs = await ActivityLog.find().sort({ createdAt: -1 }).limit(60).lean();
+    res.json(logs);
+  } catch (error) {
+    console.error("Error fetching activity logs:", error);
+    res.status(500).json({ message: "Failed to load activity logs." });
+  }
+});
+
 app.put("/api/portfolio", requireAdmin, async (req, res) => {
   try {
-    const incoming = stripDangerousKeys({ ...(req.body || {}) });
+    const rawBody = req.body && typeof req.body === "object" ? req.body : {};
+    const logMeta = rawBody._logAction ? String(rawBody._logAction) : "SAVE";
+    const incoming = stripDangerousKeys({ ...rawBody });
     delete incoming._id;
     delete incoming.__v;
     delete incoming._meta;
+    delete incoming._logAction;
     delete incoming.createdAt;
     delete incoming.updatedAt;
 
@@ -193,6 +237,7 @@ app.put("/api/portfolio", requireAdmin, async (req, res) => {
     }
 
     const existing = await Portfolio.findOne();
+    const diffDetails = summarizeChangedKeys(existing, incoming);
     const updated = existing
       ? await Portfolio.findByIdAndUpdate(
           existing._id,
@@ -200,6 +245,15 @@ app.put("/api/portfolio", requireAdmin, async (req, res) => {
           { new: true, runValidators: false }
         )
       : await Portfolio.create(incoming);
+
+    await writeActivityLog({
+      action: logMeta === "IMPORT_JSON" ? "IMPORT_JSON" : "SAVE",
+      summary:
+        logMeta === "IMPORT_JSON"
+          ? "Imported backup JSON and published"
+          : "Saved and published portfolio changes",
+      details: diffDetails,
+    });
 
     res.json({
       ...stripMongoMeta(updated),
@@ -259,6 +313,11 @@ app.post("/api/upload", requireAdmin, async (req, res) => {
 
     if (hasCloudinary()) {
       const secureUrl = await uploadToCloudinary(dataUrl, folder);
+      await writeActivityLog({
+        action: "IMAGE_UPLOAD",
+        summary: `Uploaded image (${folder})`,
+        details: "Cloudinary CDN",
+      });
       return res.json({ url: secureUrl, storage: "cloudinary" });
     }
 
@@ -273,6 +332,11 @@ app.post("/api/upload", requireAdmin, async (req, res) => {
 
     fs.writeFileSync(targetPath, Buffer.from(match[2], "base64"));
     const hostUrl = `${req.protocol}://${req.get("host")}/uploads/${safeName}`;
+    await writeActivityLog({
+      action: "IMAGE_UPLOAD",
+      summary: `Uploaded image (${folder})`,
+      details: safeName,
+    });
 
     return res.json({
       url: hostUrl,
@@ -338,6 +402,11 @@ app.post("/api/upload-resume", requireAdmin, async (req, res) => {
 
     // Also update contact.resume on the Portfolio document right away
     await Portfolio.updateOne({}, { $set: { "contact.resume": resumeUrl } });
+    await writeActivityLog({
+      action: "RESUME_UPLOAD",
+      summary: `Uploaded resume PDF: ${safeName}`,
+      details: `${Math.max(1, Math.round(buffer.length / 1024))} KB`,
+    });
 
     return res.json({
       url: resumeUrl,
