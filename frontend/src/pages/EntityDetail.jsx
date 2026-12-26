@@ -60,7 +60,7 @@ export default function EntityDetail({ type }) {
     currentIdx = list.findIndex((e) => e.id === id);
     const raw = list[currentIdx] || (portfolioData.education || []).find((e) => e.id === id);
     backLabel = "All Education";
-    badgeLabel = "Education";
+    badgeLabel = "";
     accent = "#059669";
     nextEyebrow = "Next Institution";
     if (raw) {
