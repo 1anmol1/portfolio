@@ -16,16 +16,15 @@ export function ScrollUnderline({
 }) {
   if (!enabled) return <>{children}</>;
   return (
-    <span className={`sharp-u-wrap ${className}`}>
-      <span>{children}</span>
-      <motion.span
-        className={`sharp-u-line ${thick ? "is-thick" : ""}`}
-        initial={{ scaleX: 0 }}
-        whileInView={{ scaleX: 1 }}
-        viewport={{ once: true, amount: "some" }}
-        transition={{ duration, delay, ease: [0.16, 1, 0.3, 1] }}
-      />
-    </span>
+    <motion.span
+      className={`sharp-u-inline ${thick ? "is-thick" : ""} ${className}`}
+      initial={{ backgroundSize: "0% 2px" }}
+      whileInView={{ backgroundSize: thick ? "100% 2.5px" : "100% 2px" }}
+      viewport={{ once: true, amount: "some" }}
+      transition={{ duration, delay, ease: [0.16, 1, 0.3, 1] }}
+    >
+      {children}
+    </motion.span>
   );
 }
 
@@ -38,15 +37,18 @@ export function SectionTitle({ text, className = "", showUnderline = true }) {
       viewport={{ once: true, amount: "some" }}
       transition={{ duration: 0.45 }}
     >
-      <span className="section-headline-text">{text}</span>
-      {showUnderline && (
+      {showUnderline ? (
         <motion.span
-          className="reveal-underline-full"
-          initial={{ scaleX: 0 }}
-          whileInView={{ scaleX: 1 }}
+          className="section-headline-text has-title-underline"
+          initial={{ backgroundSize: "0% 3px" }}
+          whileInView={{ backgroundSize: "100% 3px" }}
           viewport={{ once: true, amount: "some" }}
           transition={{ duration: 0.65, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
-        />
+        >
+          {text}
+        </motion.span>
+      ) : (
+        <span className="section-headline-text">{text}</span>
       )}
     </motion.h2>
   );
