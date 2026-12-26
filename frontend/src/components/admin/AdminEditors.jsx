@@ -406,7 +406,7 @@ export function SinglePhotoEditor({
               <img
                 src={photo.url}
                 alt={photo.alt || sectionLabel}
-                style={{ width: 58, height: 58, objectFit: "cover", objectPosition: "top", borderRadius: 10, border: "1px solid var(--border)" }}
+                style={{ width: 58, height: 58, objectFit: "contain", objectPosition: "center", background: "var(--bg-2)", borderRadius: 10, border: "1px solid var(--border)" }}
               />
             ) : (
               <div

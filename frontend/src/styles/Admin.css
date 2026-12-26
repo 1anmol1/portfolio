@@ -388,7 +388,8 @@
   width: 44px;
   height: 44px;
   border-radius: 10px;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
   border: 1px solid var(--border);
   flex-shrink: 0;
   background: var(--bg-2);
@@ -592,7 +593,8 @@
 .media-tile-preview img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
 }
 
 .media-cover-badge {
@@ -811,7 +813,8 @@
 .media-row-thumb img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
 }
 
 .media-row-fields {
@@ -890,7 +893,9 @@
 .existing-photo-option img {
   width: 100%;
   aspect-ratio: 4/3;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
+  background: var(--bg-2);
   border-radius: 6px;
 }
 
