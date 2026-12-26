@@ -1,7 +1,6 @@
 /**
- * Builds a unified list of linkable targets across Projects, Experience,
- * Achievements, Education, and Custom Sections for the Admin Skill Linker
- * and automatic skill-to-evidence matching.
+ * Collects all home-page cards across Projects, Experience, Honours, Education,
+ * and Custom Sections for automatic text-matching skill discovery.
  */
 export function collectLinkTargets(portfolioData) {
   const targets = [];
@@ -16,6 +15,7 @@ export function collectLinkTargets(portfolioData) {
       searchText: [
         p.name,
         p.subtitle,
+        p.category,
         p.shortDescription,
         p.longDescription,
         ...(p.tags || []),
@@ -116,32 +116,90 @@ export function collectLinkTargets(portfolioData) {
 
 const normalizeKey = (s) => String(s || "").trim().toLowerCase();
 
-export function findSkillTarget(portfolioData, skillName, targetsCache) {
-  const targets = targetsCache || collectLinkTargets(portfolioData);
-  const explicitKey =
-    portfolioData?.skillLinks?.[skillName] ||
-    portfolioData?.skillLinks?.[normalizeKey(skillName)];
-
-  if (explicitKey) {
-    const matched = targets.find((t) => t.key === explicitKey);
-    if (matched) return matched;
-  }
-
-  // Fallback auto-match by skill name (or base name without parenthetical)
+const buildSkillRegex = (skillName) => {
   const rawLower = normalizeKey(skillName);
   const cleanLower = rawLower.replace(/\s*\([^)]*\)\s*/g, "").trim();
   const candidates = [rawLower, cleanLower]
     .concat(cleanLower.includes("/") ? cleanLower.split("/").map((p) => p.trim()) : [])
-    .filter((c) => c && c.length >= 2);
+    .concat(cleanLower.includes("&") ? cleanLower.split("&").map((p) => p.trim()) : [])
+    .filter((c) => c && c.length >= 1);
 
-  for (const cand of candidates) {
-    const escaped = cand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const regex = new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, "i");
-    const hit = targets.find((t) => regex.test(t.searchText));
-    if (hit) return hit;
+  const unique = Array.from(new Set(candidates)).sort((a, b) => b.length - a.length);
+  if (unique.length === 0) return null;
+  const escaped = unique.map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  return new RegExp(`(?<![a-z0-9])(${escaped})(?![a-z0-9])`, "i");
+};
+
+export function collectAllSkills(portfolioData) {
+  const set = new Set();
+  (portfolioData?.skillGroups || []).forEach((g) => {
+    if (g?.visible === false) return;
+    (g?.items || []).forEach((s) => {
+      if (typeof s === "string" && s.trim()) set.add(s.trim());
+    });
+  });
+  return Array.from(set);
+}
+
+/**
+ * Returns every card whose text matches `skillName`, annotated with how many
+ * other portfolio skills also match that card (`otherSkillCount`).
+ */
+export function findMatchingTargets(portfolioData, skillName, targetsCache, allSkillsCache) {
+  const targets = targetsCache || collectLinkTargets(portfolioData);
+  const allSkills = allSkillsCache || collectAllSkills(portfolioData);
+  const mainRegex = buildSkillRegex(skillName);
+  if (!mainRegex) return [];
+
+  const targetLower = normalizeKey(skillName);
+  const otherSkillRegexes = allSkills
+    .filter((s) => normalizeKey(s) !== targetLower)
+    .map((s) => buildSkillRegex(s))
+    .filter(Boolean);
+
+  return targets
+    .filter((t) => mainRegex.test(t.searchText))
+    .map((t) => {
+      const otherSkillCount = otherSkillRegexes.reduce(
+        (count, rx) => count + (rx.test(t.searchText) ? 1 : 0),
+        0
+      );
+      return { ...t, otherSkillCount };
+    })
+    .sort((a, b) => a.otherSkillCount - b.otherSkillCount);
+}
+
+export function hasMatchingTarget(portfolioData, skillName, targetsCache, allSkillsCache) {
+  return findMatchingTargets(portfolioData, skillName, targetsCache, allSkillsCache).length > 0;
+}
+
+const lastPickedBySkill = new Map();
+
+/**
+ * Automatically selects a card matching `skillName` via text matching.
+ * If more than two cards match, randomly picks from the matching cards that
+ * contain fewer other skills (preferring less crowded cards on every tap).
+ */
+export function pickSkillTarget(portfolioData, skillName, targetsCache, allSkillsCache) {
+  const matches = findMatchingTargets(portfolioData, skillName, targetsCache, allSkillsCache);
+  if (matches.length === 0) return null;
+  if (matches.length === 1) return matches[0];
+
+  let pool = matches;
+  if (matches.length > 2) {
+    const counts = matches.map((m) => m.otherSkillCount);
+    const maxCount = Math.max(...counts);
+    const fewer = matches.filter((m) => m.otherSkillCount < maxCount);
+    // Keep cards with fewer other skills; if all share identical count, use all matches
+    pool = fewer.length > 0 ? fewer : matches;
   }
 
-  return null;
+  const key = normalizeKey(skillName);
+  const lastKey = lastPickedBySkill.get(key);
+  const candidates = pool.length > 1 ? pool.filter((m) => m.key !== lastKey) : pool;
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
+  lastPickedBySkill.set(key, chosen.key);
+  return chosen;
 }
 
 export function isSkillMatch(tagText, activeSkill) {

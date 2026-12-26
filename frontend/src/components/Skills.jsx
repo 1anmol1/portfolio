@@ -2,7 +2,12 @@ import React, { useContext, useMemo } from "react";
 import { motion } from "framer-motion";
 import { PortfolioContext } from "../App";
 import { DynamicIcon } from "../utils/iconMap";
-import { collectLinkTargets, findSkillTarget } from "../utils/skillLinks";
+import {
+  collectAllSkills,
+  collectLinkTargets,
+  findMatchingTargets,
+  pickSkillTarget,
+} from "../utils/skillLinks";
 import { SectionTitle } from "./RichText";
 import SectionPhoto from "./SectionPhoto";
 
@@ -14,10 +19,12 @@ function Skills({ meta }) {
   );
 
   const targets = useMemo(() => collectLinkTargets(portfolioData), [portfolioData]);
+  const allSkills = useMemo(() => collectAllSkills(portfolioData), [portfolioData]);
 
   if (groups.length === 0) return null;
 
-  const handleSkillClick = (target) => {
+  const handleSkillClick = (skill) => {
+    const target = pickSkillTarget(portfolioData, skill, targets, allSkills);
     if (!target) return;
     const selector = `[data-card-key="${target.key}"]`;
 
@@ -80,15 +87,19 @@ function Skills({ meta }) {
 
               <div className="skills-plain-list">
                 {group.items.map((skill, i) => {
-                  const target = findSkillTarget(portfolioData, skill, targets);
-                  if (target) {
+                  const matches = findMatchingTargets(portfolioData, skill, targets, allSkills);
+                  if (matches.length > 0) {
                     return (
                       <button
                         type="button"
                         key={i}
                         className="skill-item-text is-clickable"
-                        onClick={() => handleSkillClick(target)}
-                        title={`Highlight ${target.type}: ${target.title}`}
+                        onClick={() => handleSkillClick(skill)}
+                        title={
+                          matches.length === 1
+                            ? `Highlight ${matches[0].type}: ${matches[0].title}`
+                            : `Matches ${matches.length} items (tap to highlight)`
+                        }
                       >
                         {skill}
                       </button>

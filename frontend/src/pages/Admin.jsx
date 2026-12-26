@@ -43,7 +43,6 @@ import {
   verifyAdminToken,
 } from "../utils/api";
 import { ICON_OPTIONS } from "../utils/iconMap";
-import { collectLinkTargets } from "../utils/skillLinks";
 import AdminMediaUploader from "../components/admin/AdminMediaUploader";
 import {
   CustomFieldsEditor,
@@ -1216,98 +1215,61 @@ export default function Admin() {
           )}
 
           {/* ===================== SKILLS ===================== */}
-          {activeTab === "skills" && (() => {
-            const linkTargets = collectLinkTargets(draft);
-            const currentLinks = draft.skillLinks || {};
-            const setSkillLink = (skillName, targetKey) => {
-              const next = { ...currentLinks };
-              if (!targetKey) delete next[skillName];
-              else next[skillName] = targetKey;
-              updateDraft({ skillLinks: next });
-            };
-            return (
-              <div>
-                <div className="admin-section-header">
-                  <div>
-                    <h2>Skills</h2>
-                    <p>Add categories, list skills, and link any skill directly to a Project, Experience, Honour, Education, or custom item.</p>
-                  </div>
-                  <button
-                    type="button"
-                    className="admin-btn admin-btn-primary"
-                    onClick={() =>
-                      updateDraft({
-                        skillGroups: [
-                          ...(draft.skillGroups || []),
-                          { id: makeId("sg"), label: "New Category", icon: "Code", visible: true, items: [] },
-                        ],
-                      })
-                    }
-                  >
-                    <Plus size={14} /> Add Skill Group
-                  </button>
+          {activeTab === "skills" && (
+            <div>
+              <div className="admin-section-header">
+                <div>
+                  <h2>Skills</h2>
+                  <p>Add categories and list skills. Each skill automatically matches and pops the cards mentioning it via text matching.</p>
                 </div>
-                {(draft.skillGroups || []).map((group, idx) => (
-                  <div className={`admin-item-card ${group.visible === false ? "is-hidden-item" : ""}`} key={group.id} style={{ padding: 16 }}>
-                    <div className="admin-form-grid cols-3" style={{ alignItems: "end", marginBottom: 12 }}>
-                      <div className="admin-field">
-                        <label>Group Name</label>
-                        <input className="admin-input" value={group.label} onChange={(e) => updateArrayItem("skillGroups", group.id, { label: e.target.value })} />
-                      </div>
-                      <div className="admin-field">
-                        <label>Icon</label>
-                        <select className="admin-select" value={group.icon || "Code"} onChange={(e) => updateArrayItem("skillGroups", group.id, { icon: e.target.value })}>
-                          {ICON_OPTIONS.map((ic) => (
-                            <option key={ic} value={ic}>{ic}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-                        <button type="button" className="admin-icon-btn" disabled={idx === 0} onClick={() => moveArrayItem("skillGroups", idx, -1)}><ArrowUp size={14} /></button>
-                        <button type="button" className="admin-icon-btn" disabled={idx === (draft.skillGroups || []).length - 1} onClick={() => moveArrayItem("skillGroups", idx, 1)}><ArrowDown size={14} /></button>
-                        <button type="button" className="admin-icon-btn" onClick={() => updateArrayItem("skillGroups", group.id, { visible: group.visible === false })}>
-                          {group.visible === false ? <EyeOff size={14} /> : <Eye size={14} />}
-                        </button>
-                        <button type="button" className="admin-icon-btn is-danger" onClick={() => deleteArrayItem("skillGroups", group.id)}><Trash2 size={14} /></button>
-                      </div>
-                    </div>
-                    <TagsEditor
-                      label="Skills (type & press Enter/Add, click any skill to edit)"
-                      tags={group.items || []}
-                      onChange={(items) => updateArrayItem("skillGroups", group.id, { items })}
-                    />
-                    {(group.items || []).length > 0 && (
-                      <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
-                        <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 600, color: "var(--text-2)", marginBottom: 8 }}>
-                          Link Skills to Specific Section / Item (leave on Auto-detect or choose manually)
-                        </label>
-                        <div className="admin-form-grid">
-                          {(group.items || []).map((skill) => (
-                            <div key={skill} style={{ display: "grid", gridTemplateColumns: "minmax(120px, 0.8fr) 1.2fr", gap: 8, alignItems: "center" }}>
-                              <span style={{ fontSize: "0.84rem", fontWeight: 600, color: "var(--text-1)" }}>{skill}</span>
-                              <select
-                                className="admin-select"
-                                style={{ padding: "6px 10px", fontSize: "0.8rem" }}
-                                value={currentLinks[skill] || ""}
-                                onChange={(e) => setSkillLink(skill, e.target.value)}
-                              >
-                                <option value="">Auto-detect best match</option>
-                                {linkTargets.map((t) => (
-                                  <option key={t.key} value={t.key}>
-                                    [{t.type}] {t.title}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-primary"
+                  onClick={() =>
+                    updateDraft({
+                      skillGroups: [
+                        ...(draft.skillGroups || []),
+                        { id: makeId("sg"), label: "New Category", icon: "Code", visible: true, items: [] },
+                      ],
+                    })
+                  }
+                >
+                  <Plus size={14} /> Add Skill Group
+                </button>
               </div>
-            );
-          })()}
+              {(draft.skillGroups || []).map((group, idx) => (
+                <div className={`admin-item-card ${group.visible === false ? "is-hidden-item" : ""}`} key={group.id} style={{ padding: 16 }}>
+                  <div className="admin-form-grid cols-3" style={{ alignItems: "end", marginBottom: 12 }}>
+                    <div className="admin-field">
+                      <label>Group Name</label>
+                      <input className="admin-input" value={group.label} onChange={(e) => updateArrayItem("skillGroups", group.id, { label: e.target.value })} />
+                    </div>
+                    <div className="admin-field">
+                      <label>Icon</label>
+                      <select className="admin-select" value={group.icon || "Code"} onChange={(e) => updateArrayItem("skillGroups", group.id, { icon: e.target.value })}>
+                        {ICON_OPTIONS.map((ic) => (
+                          <option key={ic} value={ic}>{ic}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+                      <button type="button" className="admin-icon-btn" disabled={idx === 0} onClick={() => moveArrayItem("skillGroups", idx, -1)}><ArrowUp size={14} /></button>
+                      <button type="button" className="admin-icon-btn" disabled={idx === (draft.skillGroups || []).length - 1} onClick={() => moveArrayItem("skillGroups", idx, 1)}><ArrowDown size={14} /></button>
+                      <button type="button" className="admin-icon-btn" onClick={() => updateArrayItem("skillGroups", group.id, { visible: group.visible === false })}>
+                        {group.visible === false ? <EyeOff size={14} /> : <Eye size={14} />}
+                      </button>
+                      <button type="button" className="admin-icon-btn is-danger" onClick={() => deleteArrayItem("skillGroups", group.id)}><Trash2 size={14} /></button>
+                    </div>
+                  </div>
+                  <TagsEditor
+                    label="Skills (type & press comma (,) or Enter, click any skill to edit)"
+                    tags={group.items || []}
+                    onChange={(items) => updateArrayItem("skillGroups", group.id, { items })}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* ===================== ACHIEVEMENTS ===================== */}
           {activeTab === "achievements" && (
