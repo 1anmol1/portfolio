@@ -1,9 +1,11 @@
 import React, { useContext, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowDown, FileText, Mail, MapPin } from "lucide-react";
+import { ArrowDown, Download, FileText, Mail, MapPin } from "lucide-react";
 import { PortfolioContext } from "../App";
 import AnimatedCounter from "./AnimatedCounter";
 import { renderRichText } from "./RichText";
+import { getResumeDownloadUrl, getResumeFilename } from "../utils/resume";
 
 function Hero() {
   const { portfolioData } = useContext(PortfolioContext);
@@ -152,14 +154,18 @@ function Hero() {
               Explore Projects <ArrowDown size={15} />
             </a>
             {portfolioData.contact?.resume && (
-              <a
-                href={portfolioData.contact.resume}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-ghost"
-              >
-                <FileText size={15} /> View Resume
-              </a>
+              <>
+                <Link to="/downloads" className="btn btn-ghost">
+                  <FileText size={15} /> View Resume
+                </Link>
+                <a
+                  href={getResumeDownloadUrl(portfolioData.contact.resume)}
+                  download={getResumeFilename(portfolioData.contact.resume)}
+                  className="btn btn-ghost"
+                >
+                  <Download size={15} /> Download Resume
+                </a>
+              </>
             )}
             <a
               href="#contact"

@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import { Plus, Trash2, Upload, Loader2, Images, FileText, ExternalLink } from "lucide-react";
 import { uploadImage, uploadResumePdf } from "../../utils/api";
+import { getResumeViewUrl } from "../../utils/resume";
 
 export function CustomFieldsEditor({ fields = [], onChange, label = "Custom Fields (Add any extra info)" }) {
   const safe = Array.isArray(fields) ? fields : [];
@@ -305,7 +306,7 @@ export function ResumeUploader({ resumeUrl = "", onChange, token = "" }) {
         </div>
         {resumeUrl && (
           <a
-            href={resumeUrl}
+            href={getResumeViewUrl(resumeUrl)}
             target="_blank"
             rel="noopener noreferrer"
             className="admin-btn admin-btn-sm"

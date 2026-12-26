@@ -9,6 +9,7 @@ import "./App.css";
 // Code-split secondary & admin routes so visitors never download admin code on initial load
 const ProjectDetail = lazy(() => import("./pages/ProjectDetail.jsx"));
 const EntityDetail = lazy(() => import("./pages/EntityDetail.jsx"));
+const Downloads = lazy(() => import("./pages/Downloads.jsx"));
 const Admin = lazy(() => import("./pages/Admin.jsx"));
 
 export const ThemeContext = React.createContext({
@@ -119,6 +120,7 @@ function App() {
               <Route path="/experience/:id" element={<EntityDetail type="experience" />} />
               <Route path="/achievement/:id" element={<EntityDetail type="achievement" />} />
               <Route path="/section/:sectionId/:itemId" element={<EntityDetail type="custom" />} />
+              <Route path="/downloads" element={<Downloads />} />
               <Route path="/admin/anmolpatiladmin/access44" element={<Admin />} />
             </Routes>
           </Suspense>

@@ -668,9 +668,39 @@ h1, h2, h3, h4 {
 }
 
 .mobile-nav-item:hover,
-.mobile-nav-item:active {
+.mobile-nav-item:active,
+.mobile-nav-item.is-active {
   color: var(--accent);
   background: var(--accent-soft);
+}
+
+/* Floating theme toggle (mobile only) */
+.floating-theme-toggle {
+  display: none;
+  position: fixed;
+  right: 16px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  z-index: 940;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--nav-bg);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  color: var(--text-1);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease), border-color 0.2s, color 0.2s;
+}
+
+.floating-theme-toggle:hover,
+.floating-theme-toggle:active {
+  transform: scale(0.96);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* -------------------------------------------------------------------------
@@ -2907,6 +2937,149 @@ h1, h2, h3, h4 {
   flex-wrap: wrap;
 }
 
+.footer-social-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-social-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-2);
+  transition: transform 0.2s var(--ease), color 0.2s, border-color 0.2s, background 0.2s;
+}
+
+.footer-social-icon:hover {
+  transform: translateY(-2px);
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* -------------------------------------------------------------------------
+   DOWNLOADS PAGE
+------------------------------------------------------------------------- */
+.downloads-page {
+  padding: 120px 0 84px;
+  min-height: calc(100vh - 90px);
+}
+
+.downloads-header {
+  margin-bottom: 28px;
+}
+
+.downloads-subtitle {
+  margin-top: 12px;
+  color: var(--text-2);
+  font-size: 1rem;
+  max-width: 640px;
+  line-height: 1.65;
+}
+
+.downloads-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: var(--shadow-sm);
+}
+
+.downloads-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.downloads-file-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.downloads-file-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.downloads-file-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-1);
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.downloads-file-name {
+  font-size: 0.84rem;
+  color: var(--text-3);
+  margin: 3px 0 0;
+  word-break: break-word;
+}
+
+.downloads-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.downloads-pdf-wrap {
+  width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface-2);
+  height: clamp(460px, 76vh, 920px);
+}
+
+.downloads-pdf-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: #ffffff;
+}
+
+.downloads-mobile-note {
+  margin-top: 14px;
+  font-size: 0.82rem;
+  color: var(--text-3);
+  line-height: 1.5;
+}
+
+.downloads-empty {
+  text-align: center;
+  padding: 72px 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  color: var(--text-2);
+}
+
+.downloads-empty h2 {
+  margin: 14px 0 6px;
+  color: var(--text-1);
+  font-size: 1.2rem;
+}
+
 .footer-admin-btn {
   display: inline-flex;
   align-items: center;
@@ -2986,6 +3159,31 @@ h1, h2, h3, h4 {
 
   .mobile-bottom-nav {
     display: block;
+  }
+
+  .floating-theme-toggle {
+    display: inline-flex;
+  }
+
+  .downloads-page {
+    padding: 36px 0 72px;
+  }
+
+  .downloads-card {
+    padding: 16px;
+  }
+
+  .downloads-actions {
+    width: 100%;
+  }
+
+  .downloads-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .downloads-pdf-wrap {
+    height: 68vh;
   }
 
   main {

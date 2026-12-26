@@ -204,6 +204,16 @@ export const defaultPortfolioData = {
       isExternal: false,
       order: 4,
     },
+    {
+      id: "nav-downloads",
+      label: "Downloads",
+      href: "/downloads",
+      icon: "Download",
+      visible: true,
+      showOnMobile: true,
+      isExternal: false,
+      order: 5,
+    },
   ],
 
   stats: [
@@ -866,6 +876,24 @@ export function normalizePortfolioData(raw) {
         order: typeof item.order === "number" ? item.order : idx,
       }))
     : base.navbar;
+
+  // Ensure Downloads page appears in navbar unless admin explicitly added/removed it
+  if (
+    !merged.navbar.some(
+      (item) => item.id === "nav-downloads" || item.href === "/downloads"
+    )
+  ) {
+    merged.navbar.push({
+      id: "nav-downloads",
+      label: "Downloads",
+      href: "/downloads",
+      icon: "Download",
+      visible: true,
+      showOnMobile: true,
+      isExternal: false,
+      order: merged.navbar.length,
+    });
+  }
 
   // Normalize education
   merged.education = (Array.isArray(raw.education) ? raw.education : base.education).map((edu, i) => ({

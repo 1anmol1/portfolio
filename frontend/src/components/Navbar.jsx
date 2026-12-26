@@ -1,6 +1,6 @@
 import React, { useContext, useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Moon, Sun, FileText } from "lucide-react";
+import { Moon, Sun, FileText, Download } from "lucide-react";
 import { PortfolioContext, ThemeContext } from "../App";
 import { DynamicIcon } from "../utils/iconMap";
 
@@ -23,7 +23,9 @@ function Navbar({ visible = true }) {
     .filter((item) => item.visible !== false)
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
-  const mobileItems = navItems.filter((item) => item.showOnMobile !== false).slice(0, 5);
+  const mobileItems = navItems
+    .filter((item) => item.showOnMobile !== false && item.href !== "/downloads")
+    .slice(0, 4);
 
   const handleNavClick = (e, item) => {
     const href = item.href || "#";
@@ -105,15 +107,13 @@ function Navbar({ visible = true }) {
             </button>
 
             {portfolioData.contact?.resume && (
-              <a
-                href={portfolioData.contact.resume}
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                to="/downloads"
                 className="btn btn-primary nav-resume-btn"
               >
                 <FileText size={13} />
                 Resume
-              </a>
+              </Link>
             )}
           </div>
         </nav>
@@ -145,17 +145,27 @@ function Navbar({ visible = true }) {
             </a>
           ))}
 
-          <button
-            type="button"
-            className="mobile-nav-item"
-            onClick={toggleTheme}
-            aria-label="Toggle theme"
+          <Link
+            to="/downloads"
+            className={`mobile-nav-item ${location.pathname === "/downloads" ? "is-active" : ""}`}
+            aria-label="Downloads"
           >
-            {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-            <span>{theme === "dark" ? "Light" : "Dark"}</span>
-          </button>
+            <Download size={18} />
+            <span>Downloads</span>
+          </Link>
         </div>
       </nav>
+
+      {/* Floating theme toggle for mobile view */}
+      <button
+        type="button"
+        className="floating-theme-toggle"
+        onClick={toggleTheme}
+        title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+        aria-label="Toggle theme"
+      >
+        {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+      </button>
     </>
   );
 }

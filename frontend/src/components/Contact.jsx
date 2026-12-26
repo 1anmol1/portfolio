@@ -1,8 +1,11 @@
 import React, { useContext, useState } from "react";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Copy, ExternalLink, FileText, Mail, MapPin, Phone } from "lucide-react";
+import { Code2, Copy, Download, ExternalLink, FileText, Mail, MapPin, Phone } from "lucide-react";
+import { FaGithub, FaLinkedin } from "react-icons/fa";
 import { PortfolioContext } from "../App";
 import { SectionTitle, renderRichText } from "./RichText";
+import { getResumeDownloadUrl, getResumeFilename } from "../utils/resume";
 
 function isMobileDevice() {
   if (typeof window === "undefined") return false;
@@ -53,13 +56,13 @@ function Contact({ meta }) {
   const location = contact.location !== undefined ? contact.location : (portfolioData.location || "");
 
   const socialLinks = [
-    contact.linkedin && { label: "LinkedIn", href: contact.linkedin },
-    contact.github && { label: "GitHub", href: contact.github },
-    contact.leetcode && { label: "LeetCode", href: contact.leetcode },
+    contact.linkedin && { label: "LinkedIn", href: contact.linkedin, icon: <FaLinkedin size={15} /> },
+    contact.github && { label: "GitHub", href: contact.github, icon: <FaGithub size={15} /> },
+    contact.leetcode && { label: "LeetCode", href: contact.leetcode, icon: <Code2 size={15} /> },
     ...(Array.isArray(contact.extraLinks)
       ? contact.extraLinks
           .filter((l) => l.visible !== false && l.label && l.url)
-          .map((l) => ({ label: l.label, href: l.url }))
+          .map((l) => ({ label: l.label, href: l.url, icon: <ExternalLink size={13} /> }))
       : []),
   ].filter(Boolean);
 
@@ -189,19 +192,26 @@ function Contact({ meta }) {
               target="_blank"
               rel="noopener noreferrer"
               className="social-link"
+              aria-label={s.label}
+              title={s.label}
             >
-              {s.label} <ExternalLink size={13} />
+              {s.icon}
+              <span>{s.label}</span>
             </a>
           ))}
           {contact.resume && (
-            <a
-              href={contact.resume}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-primary"
-            >
-              <FileText size={14} /> View Resume
-            </a>
+            <>
+              <Link to="/downloads" className="btn btn-ghost">
+                <FileText size={14} /> View Resume
+              </Link>
+              <a
+                href={getResumeDownloadUrl(contact.resume)}
+                download={getResumeFilename(contact.resume)}
+                className="btn btn-primary"
+              >
+                <Download size={14} /> Download Resume
+              </a>
+            </>
           )}
         </motion.div>
       </div>

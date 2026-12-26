@@ -399,7 +399,11 @@ app.post("/api/upload-resume", requireAdmin, async (req, res) => {
     );
 
     const version = Date.now();
-    const resumeUrl = `${req.protocol}://${req.get("host")}/api/resume?v=${version}`;
+    const host = req.get("host") || "";
+    const isLocalHost = /^localhost(:\d+)?$|^127\.0\.0\.1(:\d+)?$/i.test(host);
+    const resumeUrl = isLocalHost
+      ? `${req.protocol}://${host}/api/resume?v=${version}`
+      : `/api/resume?v=${version}`;
 
     // Also update contact.resume on the Portfolio document right away
     await Portfolio.updateOne({}, { $set: { "contact.resume": resumeUrl } });
@@ -429,9 +433,20 @@ app.get("/api/resume", async (req, res) => {
     if (!asset || !asset.data) {
       return res.status(404).send("No uploaded resume found.");
     }
+    const wantDownload = req.query.download === "1" || req.query.download === "true";
+    const safeFilename = String(asset.filename || "Anmol_Patil_Resume.pdf").replace(/["\r\n]/g, "");
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `inline; filename="${asset.filename || "Resume.pdf"}"`);
-    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.setHeader(
+      "Content-Disposition",
+      `${wantDownload ? "attachment" : "inline"}; filename="${safeFilename}"`
+    );
+    res.setHeader("Accept-Ranges", "bytes");
+    res.setHeader("X-Frame-Options", "SAMEORIGIN");
+    res.setHeader(
+      "Content-Security-Policy",
+      "frame-ancestors 'self' https://anmol-patil-portfolio.vercel.app http://localhost:3000"
+    );
+    res.setHeader("Cache-Control", wantDownload ? "no-store" : "public, max-age=3600");
     return res.send(asset.data);
   } catch (error) {
     console.error("Error serving resume:", error);
