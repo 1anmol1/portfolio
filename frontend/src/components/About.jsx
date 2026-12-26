@@ -22,31 +22,44 @@ function collectAboutSlides(portfolioData) {
     slides.push({ url, alt });
   };
 
-  if (portfolioData.sectionPhotos?.about?.visible !== false && portfolioData.sectionPhotos?.about?.url) {
-    push(portfolioData.sectionPhotos.about, portfolioData.name);
+  const aboutMeta = portfolioData.sectionPhotos?.about || {};
+  if (aboutMeta.visible === false && Array.isArray(aboutMeta.images) && aboutMeta.images.length > 0 && aboutMeta.includePortfolioPhotos === false) {
+    return [];
   }
-  (portfolioData.achievements || [])
-    .filter((a) => a.visible !== false)
-    .forEach((a) => (a.images || []).forEach((img) => push(img, a.title)));
-  (portfolioData.projects || [])
-    .filter((p) => p.visible !== false)
-    .forEach((p) => {
-      (p.images || []).forEach((img) => push(img, p.name));
-      if (p.image) push(p.image, p.name);
-    });
-  (portfolioData.experience || [])
-    .filter((e) => e.visible !== false)
-    .forEach((e) => (e.images || []).forEach((img) => push(img, e.company)));
-  (portfolioData.education || [])
-    .filter((e) => e.visible !== false)
-    .forEach((e) => (e.images || []).forEach((img) => push(img, e.school)));
-  (portfolioData.customSections || [])
-    .filter((s) => s.visible !== false)
-    .forEach((s) =>
-      (s.items || [])
-        .filter((it) => it.visible !== false)
-        .forEach((it) => (it.images || []).forEach((img) => push(img, it.title)))
-    );
+
+  if (aboutMeta.visible !== false) {
+    if (Array.isArray(aboutMeta.images) && aboutMeta.images.length > 0) {
+      aboutMeta.images.forEach((img) => push(img, portfolioData.name));
+    } else if (aboutMeta.url) {
+      push(aboutMeta, portfolioData.name);
+    }
+  }
+
+  const shouldIncludePortfolio = aboutMeta.includePortfolioPhotos !== false;
+  if (shouldIncludePortfolio) {
+    (portfolioData.achievements || [])
+      .filter((a) => a.visible !== false)
+      .forEach((a) => (a.images || []).forEach((img) => push(img, a.title)));
+    (portfolioData.projects || [])
+      .filter((p) => p.visible !== false)
+      .forEach((p) => {
+        (p.images || []).forEach((img) => push(img, p.name));
+        if (p.image) push(p.image, p.name);
+      });
+    (portfolioData.experience || [])
+      .filter((e) => e.visible !== false)
+      .forEach((e) => (e.images || []).forEach((img) => push(img, e.company)));
+    (portfolioData.education || [])
+      .filter((e) => e.visible !== false)
+      .forEach((e) => (e.images || []).forEach((img) => push(img, e.school)));
+    (portfolioData.customSections || [])
+      .filter((s) => s.visible !== false)
+      .forEach((s) =>
+        (s.items || [])
+          .filter((it) => it.visible !== false)
+          .forEach((it) => (it.images || []).forEach((img) => push(img, it.title)))
+      );
+  }
 
   return slides;
 }

@@ -815,6 +815,24 @@ export function normalizePortfolioData(raw) {
   merged.about = stripEmDash(merged.about || base.about);
 
   // Merge section photos
+  const normalizeGallery = (arr) =>
+    Array.isArray(arr)
+      ? arr
+          .map((img) =>
+            typeof img === "string"
+              ? { url: img, title: "", description: "", caption: "" }
+              : img && img.url
+              ? {
+                  url: img.url,
+                  title: img.title || img.caption || "",
+                  description: img.description || "",
+                  caption: img.caption || img.title || "",
+                }
+              : null
+          )
+          .filter(Boolean)
+      : [];
+
   merged.sectionPhotos = {
     ...base.sectionPhotos,
     ...(raw.sectionPhotos && typeof raw.sectionPhotos === "object" ? raw.sectionPhotos : {}),
@@ -823,22 +841,15 @@ export function normalizePortfolioData(raw) {
       ...(raw.sectionPhotos?.hero && typeof raw.sectionPhotos.hero === "object"
         ? raw.sectionPhotos.hero
         : {}),
-      images: Array.isArray(raw.sectionPhotos?.hero?.images)
-        ? raw.sectionPhotos.hero.images
-            .map((img) =>
-              typeof img === "string"
-                ? { url: img, title: "", description: "", caption: "" }
-                : img && img.url
-                ? {
-                    url: img.url,
-                    title: img.title || img.caption || "",
-                    description: img.description || "",
-                    caption: img.caption || img.title || "",
-                  }
-                : null
-            )
-            .filter(Boolean)
-        : [],
+      images: normalizeGallery(raw.sectionPhotos?.hero?.images),
+    },
+    about: {
+      ...base.sectionPhotos.about,
+      ...(raw.sectionPhotos?.about && typeof raw.sectionPhotos.about === "object"
+        ? raw.sectionPhotos.about
+        : {}),
+      images: normalizeGallery(raw.sectionPhotos?.about?.images),
+      includePortfolioPhotos: raw.sectionPhotos?.about?.includePortfolioPhotos !== false,
     },
   };
 

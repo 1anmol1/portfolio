@@ -49,7 +49,6 @@ import AdminMediaUploader from "../components/admin/AdminMediaUploader";
 import {
   CustomFieldsEditor,
   ResumeUploader,
-  SinglePhotoEditor,
   StringListEditor,
   TagsEditor,
 } from "../components/admin/AdminEditors";
@@ -851,19 +850,107 @@ export default function Admin() {
               </div>
 
               <div className="admin-card">
-                <div className="admin-card-title" style={{ marginBottom: 10 }}>About Reel Photo (Optional)</div>
+                <div className="admin-card-title" style={{ marginBottom: 10 }}>About Sliding Reel / Slideshow Photos</div>
                 <p style={{ fontSize: "0.78rem", color: "var(--text-3)", marginBottom: 12 }}>
-                  Static About image is removed from the page. Any photo added here is included inside the sliding About reel.
+                  Upload dedicated WebP photos for the right-to-left sliding reel below About, or pick from already uploaded images.
                 </p>
-                <SinglePhotoEditor
-                  sectionLabel="About Reel"
-                  photo={draft.sectionPhotos?.about || {}}
-                  token={token}
-                  existingPhotos={existingPhotos}
-                  onChange={(photo) =>
-                    updateDraft({ sectionPhotos: { ...(draft.sectionPhotos || {}), about: photo } })
-                  }
-                />
+                {(() => {
+                  const aboutPhoto = draft.sectionPhotos?.about || {};
+                  const aboutGallery =
+                    Array.isArray(aboutPhoto.images) && aboutPhoto.images.length > 0
+                      ? aboutPhoto.images
+                      : aboutPhoto.url
+                      ? [{ url: aboutPhoto.url, title: aboutPhoto.caption || "", description: "", caption: aboutPhoto.caption || "" }]
+                      : [];
+                  const updateAboutGallery = (nextImages) => {
+                    updateDraft({
+                      sectionPhotos: {
+                        ...(draft.sectionPhotos || {}),
+                        about: {
+                          ...aboutPhoto,
+                          images: nextImages,
+                          url: nextImages[0]?.url || "",
+                          visible: nextImages.length > 0 ? true : aboutPhoto.visible !== false,
+                        },
+                      },
+                    });
+                  };
+                  return (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                      <label className="admin-checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={aboutPhoto.visible !== false}
+                          onChange={(e) =>
+                            updateDraft({
+                              sectionPhotos: {
+                                ...(draft.sectionPhotos || {}),
+                                about: { ...aboutPhoto, visible: e.target.checked },
+                              },
+                            })
+                          }
+                        />
+                        Show custom About reel photos
+                      </label>
+
+                      <label className="admin-checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={aboutPhoto.includePortfolioPhotos !== false}
+                          onChange={(e) =>
+                            updateDraft({
+                              sectionPhotos: {
+                                ...(draft.sectionPhotos || {}),
+                                about: { ...aboutPhoto, includePortfolioPhotos: e.target.checked },
+                              },
+                            })
+                          }
+                        />
+                        Also auto-include project, achievement, experience & education photos in the sliding reel
+                      </label>
+
+                      <AdminMediaUploader
+                        images={aboutGallery}
+                        onChange={updateAboutGallery}
+                        folder="about-reel"
+                        token={token}
+                        multiple={true}
+                        label="About Sliding Reel Images (Auto WebP)"
+                      />
+
+                      {existingPhotos.length > 0 && (
+                        <div>
+                          <div style={{ fontSize: "0.76rem", color: "var(--text-3)", marginBottom: 6 }}>
+                            Click any existing photo to add it to the About sliding reel:
+                          </div>
+                          <div className="existing-photo-grid">
+                            {existingPhotos.map((p) => {
+                              const alreadyAdded = aboutGallery.some((g) => g.url === p.url);
+                              return (
+                                <button
+                                  type="button"
+                                  key={`about-pick-${p.url}`}
+                                  className={`existing-photo-option ${alreadyAdded ? "is-selected" : ""}`}
+                                  onClick={() => {
+                                    if (alreadyAdded) return;
+                                    updateAboutGallery([
+                                      ...aboutGallery,
+                                      { url: p.url, title: p.label, description: "", caption: p.label },
+                                    ]);
+                                  }}
+                                  title={alreadyAdded ? "Already in About reel" : `Add ${p.label}`}
+                                >
+                                  <img src={p.url} alt={p.label} />
+                                  <span>{alreadyAdded ? "Added" : p.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           )}
