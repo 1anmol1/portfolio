@@ -112,8 +112,8 @@ export function TagsEditor({ tags = [], onChange, label = "Tags / Skills" }) {
   const [editingIdx, setEditingIdx] = useState(null);
   const [editingVal, setEditingVal] = useState("");
 
-  const addItem = () => {
-    const parts = newItem
+  const addItemsFromText = (rawText) => {
+    const parts = rawText
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
@@ -125,7 +125,22 @@ export function TagsEditor({ tags = [], onChange, label = "Tags / Skills" }) {
       }
     });
     onChange(merged);
+  };
+
+  const addItem = () => {
+    addItemsFromText(newItem);
     setNewItem("");
+  };
+
+  const handleInputChange = (val) => {
+    if (val.includes(",")) {
+      const segments = val.split(",");
+      const trailing = segments.pop() ?? "";
+      addItemsFromText(segments.join(","));
+      setNewItem(trailing.trimStart());
+    } else {
+      setNewItem(val);
+    }
   };
 
   const commitEdit = (idx) => {
@@ -154,11 +169,11 @@ export function TagsEditor({ tags = [], onChange, label = "Tags / Skills" }) {
         <input
           type="text"
           className="admin-input"
-          placeholder="Type one or more items (comma-separated) and press Enter or Add"
+          placeholder="Type a skill and press comma (,) or Enter"
           value={newItem}
-          onChange={(e) => setNewItem(e.target.value)}
+          onChange={(e) => handleInputChange(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
+            if (e.key === "Enter" || e.key === ",") {
               e.preventDefault();
               addItem();
             }
