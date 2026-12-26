@@ -1,36 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import { motion, useInView } from "framer-motion";
 
+// Module-level memory resets on every fresh visit/reload, while persisting
+// across in-app navigation so returning from detail pages won't replay.
 const PLAYED_SET = new Set();
-const STORAGE_KEY = "portfolio-counters-played-v1";
 
 function hasCounterPlayed(key) {
-  if (PLAYED_SET.has(key)) return true;
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    const list = raw ? JSON.parse(raw) : [];
-    if (Array.isArray(list) && list.includes(key)) {
-      PLAYED_SET.add(key);
-      return true;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return false;
+  return PLAYED_SET.has(key);
 }
 
 function markCounterPlayed(key) {
   PLAYED_SET.add(key);
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    const list = raw ? JSON.parse(raw) : [];
-    if (!list.includes(key)) {
-      list.push(key);
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    }
-  } catch {
-    // ignore storage errors
-  }
 }
 
 export default function AnimatedCounter({
