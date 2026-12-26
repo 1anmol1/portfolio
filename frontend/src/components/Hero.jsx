@@ -12,7 +12,7 @@ function Hero() {
   const heroPhoto = portfolioData.sectionPhotos?.hero;
   const hasPhoto = Boolean(heroPhoto?.visible && heroPhoto?.url);
   const allowUnderlines = portfolioData.enableUnderlines !== false;
-  const visibleStats = (portfolioData.stats || []).filter((s) => s.visible !== false).slice(0, 4);
+  const visibleStats = (portfolioData.stats || []).filter((s) => s.visible !== false);
 
   const badgeItems = useMemo(() => {
     const raw = (portfolioData.availabilityBadge || "").trim();
@@ -190,24 +190,6 @@ function Hero() {
               <span>{portfolioData.location}</span>
             </motion.div>
           )}
-
-          {visibleStats.length > 0 && (
-            <motion.div
-              className="hero-mini-stats"
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.45 }}
-            >
-              {visibleStats.map((s) => (
-                <div className="hero-mini-stat" key={s.id}>
-                  <span className="hero-mini-stat-value">
-                    <AnimatedCounter value={s.value} duration={1750} delay={150} />
-                  </span>
-                  <span className="hero-mini-stat-label">{s.label}</span>
-                </div>
-              ))}
-            </motion.div>
-          )}
         </div>
 
         {hasPhoto && (
@@ -227,6 +209,24 @@ function Hero() {
                 decoding="async"
               />
             </div>
+          </motion.div>
+        )}
+
+        {visibleStats.length > 0 && (
+          <motion.div
+            className="hero-mini-stats"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.45 }}
+          >
+            {visibleStats.map((s) => (
+              <div className="hero-mini-stat" key={s.id}>
+                <span className="hero-mini-stat-value">
+                  <AnimatedCounter value={s.value} duration={1750} delay={150} />
+                </span>
+                <span className="hero-mini-stat-label">{s.label}</span>
+              </div>
+            ))}
           </motion.div>
         )}
       </div>
