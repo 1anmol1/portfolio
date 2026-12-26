@@ -2018,6 +2018,15 @@ h1, h2, h3, h4 {
   padding: 24px;
 }
 
+body.lightbox-open .nav-wrapper,
+body.lightbox-open .mobile-bottom-nav,
+body.lightbox-open .floating-theme-toggle,
+body.lightbox-open .scroll-progress {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
 .lightbox-content {
   position: relative;
   max-width: min(94vw, 1100px);
