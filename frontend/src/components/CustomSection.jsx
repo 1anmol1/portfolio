@@ -66,6 +66,7 @@ export default function CustomSection({ section, isAlt = false }) {
                         fallbackSubtitle={item.date || item.subtitle}
                         accentColor={accent}
                         aspectRatio={layout === "gallery" ? "4/3" : "16/9"}
+                        autoPlay={false}
                         compact={true}
                         showCounter={false}
                         allowLightbox={layout === "gallery"}

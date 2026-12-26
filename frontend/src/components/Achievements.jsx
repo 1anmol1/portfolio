@@ -65,6 +65,7 @@ export default function Achievements({ meta }) {
                     fallbackSubtitle={ach.subtitle || ach.date || ""}
                     accentColor={accent}
                     aspectRatio="16/9"
+                    autoPlay={false}
                     compact={true}
                     showCounter={false}
                     allowLightbox={false}

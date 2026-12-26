@@ -7,7 +7,7 @@ export function ImageSlideshow({
   title = "",
   accentColor = "#2563eb",
   aspectRatio = "16/10",
-  autoPlay = true,
+  autoPlay = false,
   interval = 4200,
   showThumbnails = false,
   allowLightbox = true,
