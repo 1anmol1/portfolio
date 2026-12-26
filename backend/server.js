@@ -3,7 +3,6 @@ require("dotenv").config({ path: path.join(__dirname, ".env") });
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
-const fs = require("fs");
 const crypto = require("crypto");
 const Portfolio = require("./models/Portfolio");
 const ResumeAsset = require("./models/ResumeAsset");
@@ -40,19 +39,6 @@ app.use(
   })
 );
 app.use(express.json({ limit: "20mb" }));
-
-const UPLOADS_DIR = path.join(__dirname, "uploads");
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-}
-app.use(
-  "/uploads",
-  express.static(UPLOADS_DIR, {
-    setHeaders: (res) => {
-      res.setHeader("X-Content-Type-Options", "nosniff");
-    },
-  })
-);
 
 const PORT = process.env.PORT || 5005;
 const MONGO_URI = process.env.MONGO_URI;
@@ -143,7 +129,7 @@ app.get("/api/health", (req, res) => {
   res.json({
     status: "ok",
     dbConnected: isDbConnected(),
-    storageMode: hasCloudinary() ? "cloudinary" : isDbConnected() ? "mongodb" : "local",
+    storageMode: hasCloudinary() ? "cloudinary" : isDbConnected() ? "mongodb" : "unavailable",
     defaultPasswordWarning: isUsingDefaultPassword(),
   });
 });
@@ -364,21 +350,8 @@ app.post("/api/upload", requireAdmin, async (req, res) => {
       });
     }
 
-    const safeName = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}-${baseName}.webp`;
-    const targetPath = path.join(UPLOADS_DIR, safeName);
-
-    fs.writeFileSync(targetPath, buffer);
-    const hostUrl = `${req.protocol}://${req.get("host")}/uploads/${safeName}`;
-    await writeActivityLog({
-      action: "IMAGE_UPLOAD",
-      summary: `Uploaded image (${folder})`,
-      details: safeName,
-    });
-
-    return res.json({
-      url: hostUrl,
-      relativePath: `/uploads/${safeName}`,
-      storage: "local",
+    return res.status(503).json({
+      message: "MongoDB is not connected. Cannot save image without persistent storage.",
     });
   } catch (error) {
     console.error("Error uploading image:", error);
@@ -515,6 +488,36 @@ app.get("/api/resume", async (req, res) => {
   }
 });
 
+function startKeepAliveLoop() {
+  if (process.env.KEEP_ALIVE_ENABLED === "false") return;
+  const baseUrl = (process.env.KEEP_ALIVE_URL || process.env.RENDER_EXTERNAL_URL || "")
+    .trim()
+    .replace(/\/$/, "");
+  if (!baseUrl) return;
+
+  const intervalMs = 13 * 60 * 1000;
+  const healthUrl = `${baseUrl}/api/health`;
+  console.log(`Keep-alive loop enabled: pinging ${healthUrl} every 13m`);
+
+  const ping = async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const res = await fetch(healthUrl, { signal: controller.signal });
+      if (!res.ok) {
+        console.warn(`Keep-alive ping returned HTTP ${res.status}`);
+      }
+    } catch (err) {
+      console.warn("Keep-alive ping failed:", err.message);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const handle = setInterval(ping, intervalMs);
+  if (typeof handle.unref === "function") handle.unref();
+}
+
 async function startServer() {
   if (MONGO_URI) {
     try {
@@ -527,6 +530,7 @@ async function startServer() {
   }
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
+    startKeepAliveLoop();
   });
 }
 

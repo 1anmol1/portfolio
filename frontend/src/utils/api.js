@@ -1,24 +1,15 @@
-import { defaultPortfolioData, normalizePortfolioData } from "../data/portfolioData";
+import { normalizePortfolioData } from "../data/portfolioData";
 
-const LOCAL_DATA_KEY = "portfolio-cms-local-data-v1";
-const PUBLIC_CACHE_KEY = "portfolio-public-cache-v1";
+const LEGACY_LOCAL_DATA_KEY = "portfolio-cms-local-data-v1";
+const LEGACY_PUBLIC_CACHE_KEY = "portfolio-public-cache-v1";
 const ADMIN_TOKEN_KEY = "portfolio-admin-token";
 
-export const getCachedPortfolio = () => {
+export const clearLegacyLocalCaches = () => {
   try {
-    const raw = localStorage.getItem(PUBLIC_CACHE_KEY);
-    return raw ? JSON.parse(raw) : null;
+    localStorage.removeItem(LEGACY_LOCAL_DATA_KEY);
+    localStorage.removeItem(LEGACY_PUBLIC_CACHE_KEY);
   } catch {
-    return null;
-  }
-};
-
-export const setCachedPortfolio = (data) => {
-  try {
-    if (!data) return;
-    localStorage.setItem(PUBLIC_CACHE_KEY, JSON.stringify(data));
-  } catch {
-    // Ignore storage quota errors (e.g., many inline base64 images)
+    // Ignore storage access errors
   }
 };
 
@@ -35,74 +26,27 @@ export const setStoredToken = (token) => {
   else localStorage.removeItem(ADMIN_TOKEN_KEY);
 };
 
-export const getLocalDraft = () => {
-  try {
-    const raw = localStorage.getItem(LOCAL_DATA_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-};
-
-export const saveLocalDraft = (data) => {
-  try {
-    localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify(data));
-    return true;
-  } catch (err) {
-    console.warn("Could not save draft locally (storage full?):", err);
-    return false;
-  }
-};
-
-export const clearLocalDraft = () => {
-  localStorage.removeItem(LOCAL_DATA_KEY);
-};
-
 export async function checkHealth() {
   try {
-    const res = await fetch(`${getApiBase()}/api/health`);
-    if (!res.ok) return { reachable: false, dbConnected: false, storageMode: "inline" };
+    const res = await fetch(`${getApiBase()}/api/health`, { cache: "no-store" });
+    if (!res.ok) return { reachable: false, dbConnected: false, storageMode: "unavailable" };
     const json = await res.json();
     return { reachable: true, ...json };
   } catch {
-    return { reachable: false, dbConnected: false, storageMode: "inline" };
+    return { reachable: false, dbConnected: false, storageMode: "unavailable" };
   }
 }
 
 export async function fetchPortfolio() {
-  const localDraft = getLocalDraft();
-  try {
-    const res = await fetch(`${getApiBase()}/api/portfolio`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
-    const dbConnected = Boolean(json?._meta?.dbConnected);
-    const meta = json?._meta || { source: "mongodb", dbConnected };
-
-    // If DB is not connected yet and user has edited locally in preview mode, show local edits
-    if (!dbConnected && localDraft) {
-      return {
-        data: normalizePortfolioData(localDraft),
-        meta: { source: "local", dbConnected: false },
-      };
-    }
-
-    return {
-      data: normalizePortfolioData(json),
-      meta,
-    };
-  } catch {
-    if (localDraft) {
-      return {
-        data: normalizePortfolioData(localDraft),
-        meta: { source: "local", dbConnected: false },
-      };
-    }
-    return {
-      data: normalizePortfolioData(defaultPortfolioData),
-      meta: { source: "default", dbConnected: false },
-    };
-  }
+  const res = await fetch(`${getApiBase()}/api/portfolio`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  const dbConnected = Boolean(json?._meta?.dbConnected);
+  const meta = json?._meta || { source: "mongodb", dbConnected };
+  return {
+    data: normalizePortfolioData(json),
+    meta,
+  };
 }
 
 export async function waitForPortfolio({
@@ -226,9 +170,9 @@ export async function savePortfolio(data, token, logAction = "SAVE") {
   delete cleanPayload.createdAt;
   delete cleanPayload.updatedAt;
 
-  // Always update local copy so preview stays responsive even offline
+  let res;
   try {
-    const res = await fetch(`${getApiBase()}/api/portfolio`, {
+    res = await fetch(`${getApiBase()}/api/portfolio`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
@@ -236,37 +180,21 @@ export async function savePortfolio(data, token, logAction = "SAVE") {
       },
       body: JSON.stringify(cleanPayload),
     });
-    const json = await res.json().catch(() => ({}));
-    if (res.status === 401) {
-      throw new Error("UNAUTHORIZED");
-    }
-    if (!res.ok) {
-      // Fallback to localStorage when DB isn't connected yet
-      if (res.status === 503) {
-        saveLocalDraft(cleanPayload);
-        return {
-          data: normalizePortfolioData(cleanPayload),
-          meta: { source: "local", dbConnected: false },
-          warning: json.message || "Saved locally. Connect MONGO_URI to persist to MongoDB.",
-        };
-      }
-      throw new Error(json.message || "Failed to save portfolio.");
-    }
-    clearLocalDraft();
-    setCachedPortfolio(json);
-    return {
-      data: normalizePortfolioData(json),
-      meta: json._meta || { source: "mongodb", dbConnected: true },
-    };
-  } catch (err) {
-    if (err.message === "UNAUTHORIZED") throw err;
-    saveLocalDraft(cleanPayload);
-    return {
-      data: normalizePortfolioData(cleanPayload),
-      meta: { source: "local", dbConnected: false },
-      warning: "Backend unreachable. Changes saved locally in this browser until your database is connected.",
-    };
+  } catch {
+    throw new Error("Server unreachable. Changes were NOT saved — please retry once Render is online.");
   }
+
+  const json = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    throw new Error("UNAUTHORIZED");
+  }
+  if (!res.ok) {
+    throw new Error(json.message || `Failed to save directly to MongoDB (HTTP ${res.status}).`);
+  }
+  return {
+    data: normalizePortfolioData(json),
+    meta: json._meta || { source: "mongodb", dbConnected: true },
+  };
 }
 
 // Strict high-quality WebP compression keeping visual clarity intact at small file sizes
@@ -409,13 +337,7 @@ export async function uploadImage(file, folder = "portfolio", token = "") {
       }),
     });
   } catch {
-    return {
-      url: dataUrl,
-      storage: "inline",
-      format: "webp",
-      originalBytes,
-      compressedBytes,
-    };
+    throw new Error("Server unreachable. Image was NOT uploaded — please retry once Render is online.");
   }
 
   const json = await res.json().catch(() => ({}));
@@ -425,9 +347,12 @@ export async function uploadImage(file, folder = "portfolio", token = "") {
     }
     throw new Error(json.message || `Image upload failed (HTTP ${res.status}).`);
   }
+  if (!json.url) {
+    throw new Error("Server did not return a stored image URL.");
+  }
   return {
-    url: json.url || dataUrl,
-    storage: json.storage || "inline",
+    url: json.url,
+    storage: json.storage || "mongodb",
     format: "webp",
     originalBytes,
     compressedBytes,

@@ -1,0 +1,19 @@
+name: Keep Render Backend Awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping Render health endpoint
+        run: |
+          curl -fsS --retry 2 --retry-delay 5 --max-time 30 \
+            "https://anmol-portfolio-backend-sihq.onrender.com/api/health"
+          echo ""

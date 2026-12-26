@@ -79,7 +79,7 @@ export default function Admin() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
-  const [health, setHealth] = useState({ reachable: false, dbConnected: false, storageMode: "inline" });
+  const [health, setHealth] = useState({ reachable: false, dbConnected: false, storageMode: "unavailable" });
 
   const [activeTab, setActiveTab] = useState("overview");
   const [draft, setDraft] = useState(() => JSON.parse(JSON.stringify(portfolioData)));
@@ -112,15 +112,11 @@ export default function Admin() {
       if (alive) setHealth(h);
       const savedToken = getStoredToken();
       if (savedToken) {
-        if (!h.reachable && savedToken === "local-preview-session") {
-          if (alive) setAuthed(true);
-        } else {
-          const check = await verifyAdminToken(savedToken);
-          if (alive && check.valid) setAuthed(true);
-          else if (alive) {
-            setStoredToken("");
-            setToken("");
-          }
+        const check = await verifyAdminToken(savedToken);
+        if (alive && check.valid) setAuthed(true);
+        else if (alive) {
+          setStoredToken("");
+          setToken("");
         }
       }
       if (alive) setCheckingAuth(false);
@@ -182,12 +178,8 @@ export default function Admin() {
       setDbMeta(res.meta);
       setDraft(JSON.parse(JSON.stringify(res.data)));
       setDirty(false);
-      if (res.warning) {
-        showToast(res.warning, "warning");
-      } else {
-        showToast("All changes saved and published to MongoDB!", "success");
-        loadLogs();
-      }
+      showToast("All changes saved and published directly to MongoDB!", "success");
+      loadLogs();
     } catch (err) {
       if (err.message === "UNAUTHORIZED") {
         handleLogout();
@@ -245,11 +237,7 @@ export default function Admin() {
           setDbMeta(res.meta);
           setDraft(JSON.parse(JSON.stringify(res.data)));
           setDirty(false);
-          if (res.warning) {
-            showToast(`Backup imported locally: ${res.warning}`, "warning");
-          } else {
-            showToast("Backup JSON imported and published directly to MongoDB!", "success");
-          }
+          showToast("Backup JSON imported and published directly to MongoDB!", "success");
           loadLogs();
         } catch (err) {
           if (err.message === "UNAUTHORIZED") {
@@ -659,11 +647,9 @@ export default function Admin() {
                       ? "Cloudinary CDN"
                       : health.storageMode === "mongodb"
                         ? "MongoDB Persistent Storage (/api/images)"
-                        : health.storageMode === "local"
-                          ? "Local Server (/uploads)"
-                          : "Inline Compressed Data URL (DB-ready)"}
+                        : "Unavailable (connect MongoDB)"}
                   </strong>
-                  .
+                  . All edits and uploads write directly to MongoDB with no local saves.
                 </p>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
                   <button type="button" className="admin-btn" onClick={handleExport}>

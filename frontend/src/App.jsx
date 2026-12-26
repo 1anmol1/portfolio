@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Home from "./pages/Home.jsx";
 import ScrollToTop from "./components/ScrollToTop.jsx";
 import { defaultPortfolioData } from "./data/portfolioData";
-import { waitForPortfolio, setCachedPortfolio } from "./utils/api";
+import { waitForPortfolio, clearLegacyLocalCaches } from "./utils/api";
 import "./App.css";
 
 // Code-split secondary & admin routes so visitors never download admin code on initial load
@@ -99,6 +99,10 @@ function App() {
   });
 
   useEffect(() => {
+    clearLegacyLocalCaches();
+  }, []);
+
+  useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem(THEME_KEY, theme);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
@@ -136,9 +140,6 @@ function App() {
       if (controller.signal.aborted) return;
       setPortfolioData(data);
       setDbMeta(meta);
-      if (meta?.source === "mongodb" || meta?.dbConnected) {
-        setCachedPortfolio(data);
-      }
       if (!localStorage.getItem(THEME_KEY) && data?.defaultTheme) {
         setTheme(data.defaultTheme);
       }
