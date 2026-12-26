@@ -35,13 +35,18 @@ function Hero() {
 
   useEffect(() => {
     setHeroImgIdx(0);
-  }, [heroImages.length]);
+    // Preload all hero images so slide switches never flash blank/white
+    heroImages.forEach((img) => {
+      const preloader = new Image();
+      preloader.src = img.url;
+    });
+  }, [heroImages]);
 
   useEffect(() => {
     if (heroImages.length <= 1 || heroPaused) return undefined;
     const timer = setInterval(() => {
       setHeroImgIdx((prev) => (prev + 1) % heroImages.length);
-    }, 4200);
+    }, 2600);
     return () => clearInterval(timer);
   }, [heroImages.length, heroPaused]);
 
@@ -237,19 +242,19 @@ function Hero() {
             onMouseLeave={() => setHeroPaused(false)}
           >
             <div className="hero-photo-card">
-              <AnimatePresence mode="wait">
+              <AnimatePresence initial={false}>
                 <motion.img
-                  key={activeHeroImage.url}
+                  key={`${heroImgIdx}-${activeHeroImage.url}`}
                   src={activeHeroImage.url}
                   alt={activeHeroImage.alt || portfolioData.name}
                   className="hero-photo-img"
                   loading="eager"
                   fetchPriority="high"
                   decoding="async"
-                  initial={{ opacity: 0, scale: 0.985 }}
+                  initial={{ opacity: 0, scale: 0.99 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 1.015 }}
-                  transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
                 />
               </AnimatePresence>
             </div>
