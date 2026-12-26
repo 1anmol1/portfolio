@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import React, { useContext, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowUpRight, MapPin } from "lucide-react";
@@ -7,15 +7,61 @@ import { saveHomeScroll } from "../utils/visited";
 import { SectionTitle, collectSkillTerms, formatScore, renderRichText } from "./RichText";
 import SectionPhoto from "./SectionPhoto";
 
+function collectAboutSlides(portfolioData) {
+  const seen = new Set();
+  const slides = [];
+  const push = (img, fallbackAlt = "") => {
+    const url = typeof img === "string" ? img.trim() : String(img?.url || "").trim();
+    if (!url || seen.has(url)) return;
+    seen.add(url);
+    const alt =
+      (typeof img === "object" && (img.title || img.caption || img.alt)) ||
+      fallbackAlt ||
+      portfolioData.name ||
+      "Portfolio image";
+    slides.push({ url, alt });
+  };
+
+  if (portfolioData.sectionPhotos?.about?.visible !== false && portfolioData.sectionPhotos?.about?.url) {
+    push(portfolioData.sectionPhotos.about, portfolioData.name);
+  }
+  (portfolioData.achievements || [])
+    .filter((a) => a.visible !== false)
+    .forEach((a) => (a.images || []).forEach((img) => push(img, a.title)));
+  (portfolioData.projects || [])
+    .filter((p) => p.visible !== false)
+    .forEach((p) => {
+      (p.images || []).forEach((img) => push(img, p.name));
+      if (p.image) push(p.image, p.name);
+    });
+  (portfolioData.experience || [])
+    .filter((e) => e.visible !== false)
+    .forEach((e) => (e.images || []).forEach((img) => push(img, e.company)));
+  (portfolioData.education || [])
+    .filter((e) => e.visible !== false)
+    .forEach((e) => (e.images || []).forEach((img) => push(img, e.school)));
+  (portfolioData.customSections || [])
+    .filter((s) => s.visible !== false)
+    .forEach((s) =>
+      (s.items || [])
+        .filter((it) => it.visible !== false)
+        .forEach((it) => (it.images || []).forEach((img) => push(img, it.title)))
+    );
+
+  return slides;
+}
+
 export function AboutSection({ meta }) {
   const { portfolioData } = useContext(PortfolioContext);
   const showTitleUnderline = portfolioData.enableTitleUnderlines !== false;
   const allowUnderlines = portfolioData.enableUnderlines !== false;
   const aboutPhoto = portfolioData.sectionPhotos?.about;
   const hasAboutPhoto = Boolean(aboutPhoto?.visible && aboutPhoto?.url);
+  const slides = useMemo(() => collectAboutSlides(portfolioData), [portfolioData]);
+  const marqueeDuration = Math.max(24, slides.length * 4.5);
 
   return (
-    <section id="about" className="section">
+    <section id="about" className="section about-section">
       <div className="container">
         <div className={`about-hero-row ${hasAboutPhoto ? "has-photo" : "no-photo"}`}>
           <div className="about-copy">
@@ -39,6 +85,30 @@ export function AboutSection({ meta }) {
           )}
         </div>
       </div>
+
+      {slides.length > 0 && (
+        <div className="about-marquee-bleed" aria-label="Portfolio gallery reel">
+          <div
+            className="about-marquee-track"
+            style={{ animationDuration: `${marqueeDuration}s` }}
+          >
+            {slides.map((slide, idx) => (
+              <div className="about-marquee-item" key={`a-${idx}-${slide.url.slice(-16)}`}>
+                <img src={slide.url} alt={slide.alt} loading="lazy" decoding="async" />
+              </div>
+            ))}
+            {slides.map((slide, idx) => (
+              <div
+                className="about-marquee-item"
+                key={`b-${idx}-${slide.url.slice(-16)}`}
+                aria-hidden="true"
+              >
+                <img src={slide.url} alt="" loading="lazy" decoding="async" />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
