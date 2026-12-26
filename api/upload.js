@@ -14,10 +14,9 @@ module.exports = async (req, res) => {
 
   try {
     const { dataUrl, folder = "portfolio" } = req.body || {};
-    const ALLOWED = new Set(["jpeg", "jpg", "png", "webp", "gif"]);
-    const imgMatch = dataUrl.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
-    if (!imgMatch || !ALLOWED.has(imgMatch[1].toLowerCase())) {
-      return res.status(400).json({ message: "Only JPEG, PNG, WebP, or GIF images are allowed." });
+    const imgMatch = typeof dataUrl === "string" && dataUrl.match(/^data:image\/webp;base64,(.+)$/);
+    if (!imgMatch) {
+      return res.status(400).json({ message: "Only WebP images are accepted." });
     }
 
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;

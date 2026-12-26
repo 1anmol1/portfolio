@@ -751,13 +751,22 @@ const stripEmDash = (value) =>
 export const makeId = (prefix = "item") =>
   `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
-export const normalizeImages = (images, fallbackUrl, fallbackCaption = "") => {
+export const normalizeImages = (images, fallbackUrl, fallbackTitle = "") => {
   const list = Array.isArray(images)
     ? images
         .map((img) => {
-          if (typeof img === "string") return { url: img.trim(), caption: "" };
+          if (typeof img === "string") {
+            return { url: img.trim(), title: "", description: "", caption: "" };
+          }
           if (img && typeof img === "object" && img.url) {
-            return { url: img.url.trim(), caption: stripEmDash(img.caption || "") };
+            const title = stripEmDash(img.title || img.caption || "");
+            const description = stripEmDash(img.description || "");
+            return {
+              url: img.url.trim(),
+              title,
+              description,
+              caption: title,
+            };
           }
           return null;
         })
@@ -765,7 +774,12 @@ export const normalizeImages = (images, fallbackUrl, fallbackCaption = "") => {
     : [];
 
   if (list.length === 0 && fallbackUrl && typeof fallbackUrl === "string" && fallbackUrl.trim()) {
-    list.push({ url: fallbackUrl.trim(), caption: fallbackCaption });
+    list.push({
+      url: fallbackUrl.trim(),
+      title: stripEmDash(fallbackTitle),
+      description: "",
+      caption: stripEmDash(fallbackTitle),
+    });
   }
   return list;
 };

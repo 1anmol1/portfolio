@@ -177,8 +177,11 @@ export async function savePortfolio(data, token, logAction = "SAVE") {
   }
 }
 
-// Client-side image compression and WebP conversion so uploaded photos stay fast and DB-friendly
-export function compressImageToDataUrl(file, maxWidth = 1400, initialQuality = 0.82, maxBytes = 420 * 1024) {
+// Strict high-quality WebP compression keeping visual clarity intact at small file sizes
+export function compressImageToWebp(
+  file,
+  { maxWidth = 1280, initialQuality = 0.84, minQuality = 0.62, maxBytes = 280 * 1024 } = {}
+) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Could not read file."));
@@ -188,6 +191,8 @@ export function compressImageToDataUrl(file, maxWidth = 1400, initialQuality = 0
       img.onload = () => {
         const canvas = document.createElement("canvas");
         const ctx = canvas.getContext("2d");
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
 
         let width = img.width;
         let height = img.height;
@@ -201,10 +206,10 @@ export function compressImageToDataUrl(file, maxWidth = 1400, initialQuality = 0
         };
 
         let result = "";
+        let finalBytes = 0;
         let quality = initialQuality;
 
-        // Iteratively compress and shrink if needed to hit target WebP size
-        for (let attempt = 0; attempt < 6; attempt++) {
+        for (let attempt = 0; attempt < 8; attempt++) {
           canvas.width = width;
           canvas.height = height;
           ctx.clearRect(0, 0, width, height);
@@ -212,20 +217,27 @@ export function compressImageToDataUrl(file, maxWidth = 1400, initialQuality = 0
 
           result = canvas.toDataURL("image/webp", quality);
           if (!result.startsWith("data:image/webp")) {
-            result = canvas.toDataURL("image/jpeg", quality);
+            reject(new Error("Your browser does not support WebP encoding."));
+            return;
           }
 
-          if (estimateBytes(result) <= maxBytes) break;
+          finalBytes = estimateBytes(result);
+          if (finalBytes <= maxBytes) break;
 
-          if (quality > 0.56) {
-            quality = Math.max(0.5, quality - 0.12);
+          if (quality > minQuality) {
+            quality = Math.max(minQuality, Number((quality - 0.08).toFixed(2)));
           } else {
-            width = Math.max(480, Math.round(width * 0.82));
-            height = Math.max(320, Math.round(height * 0.82));
+            width = Math.max(540, Math.round(width * 0.85));
+            height = Math.max(360, Math.round(height * 0.85));
           }
         }
 
-        resolve(result);
+        resolve({
+          dataUrl: result,
+          originalBytes: file.size || finalBytes,
+          compressedBytes: finalBytes,
+          format: "webp",
+        });
       };
       img.src = reader.result;
     };
@@ -283,10 +295,12 @@ export async function uploadResumePdf(file, token = "") {
 }
 
 export async function uploadImage(file, folder = "portfolio", token = "") {
-  const dataUrl = await compressImageToDataUrl(file);
-  const webpFilename = (file.name || "image")
-    .replace(/\.[^.]+$/, "")
-    .replace(/[^a-zA-Z0-9_-]/g, "-") + ".webp";
+  const { dataUrl, originalBytes, compressedBytes } = await compressImageToWebp(file);
+  const webpFilename =
+    (file.name || "image")
+      .replace(/\.[^.]+$/, "")
+      .replace(/[^a-zA-Z0-9_-]/g, "-")
+      .slice(0, 48) + ".webp";
 
   try {
     const res = await fetch(`${getApiBase()}/api/upload`, {
@@ -309,12 +323,16 @@ export async function uploadImage(file, folder = "portfolio", token = "") {
       url: json.url || dataUrl,
       storage: json.storage || "inline",
       format: "webp",
+      originalBytes,
+      compressedBytes,
     };
   } catch {
     return {
       url: dataUrl,
       storage: "inline",
       format: "webp",
+      originalBytes,
+      compressedBytes,
     };
   }
 }

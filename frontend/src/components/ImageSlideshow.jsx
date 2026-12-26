@@ -15,16 +15,22 @@ export function ImageSlideshow({
   fallbackSubtitle = "",
   fallbackIcon = null,
 }) {
-  const validImages = (Array.isArray(images) ? images : []).filter((img) =>
-    typeof img === "string" ? Boolean(img.trim()) : Boolean(img?.url?.trim())
-  ).map((img) => (typeof img === "string" ? { url: img, caption: "" } : img));
+  const validImages = (Array.isArray(images) ? images : [])
+    .filter((img) => (typeof img === "string" ? Boolean(img.trim()) : Boolean(img?.url?.trim())))
+    .map((img) => {
+      if (typeof img === "string") {
+        return { url: img, title: "", description: "", caption: "" };
+      }
+      const imgTitle = img.title || img.caption || "";
+      const imgDesc = img.description || "";
+      return { url: img.url, title: imgTitle, description: imgDesc, caption: imgTitle };
+    });
 
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const count = validImages.length;
-
   const safeIndex = count > 0 ? index % count : 0;
 
   const next = useCallback(
@@ -81,31 +87,24 @@ export function ImageSlideshow({
           background: `linear-gradient(135deg, ${accentColor}16 0%, ${accentColor}07 60%, var(--bg-2) 100%)`,
         }}
       >
-        <div
-          className="slideshow-placeholder-orb"
-          style={{ background: `${accentColor}26` }}
-        />
+        <div className="slideshow-placeholder-orb" style={{ background: `${accentColor}26` }} />
         <div className="slideshow-placeholder-content">
           {fallbackIcon && (
-            <div
-              className="slideshow-placeholder-icon"
-              style={{ color: accentColor, borderColor: `${accentColor}30`, background: `${accentColor}12` }}
-            >
+            <div className="slideshow-placeholder-icon" style={{ color: accentColor }}>
               {fallbackIcon}
             </div>
           )}
           <div className="slideshow-placeholder-title" style={{ color: accentColor }}>
             {title}
           </div>
-          {fallbackSubtitle && (
-            <div className="slideshow-placeholder-sub">{fallbackSubtitle}</div>
-          )}
+          {fallbackSubtitle && <div className="slideshow-placeholder-sub">{fallbackSubtitle}</div>}
         </div>
       </div>
     );
   }
 
   const current = validImages[safeIndex];
+  const hasMetaText = !compact && Boolean(current.title || current.description);
 
   return (
     <>
@@ -119,7 +118,7 @@ export function ImageSlideshow({
           <motion.img
             key={`${current.url}-${safeIndex}`}
             src={current.url}
-            alt={current.caption || title || "Slide"}
+            alt={current.title || title || "Slide"}
             className="slideshow-img"
             initial={{ opacity: 0.2, scale: 1.03 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -188,11 +187,15 @@ export function ImageSlideshow({
             </div>
           </>
         )}
-
-        {current.caption && !compact && (
-          <div className="slideshow-caption">{current.caption}</div>
-        )}
       </div>
+
+      {/* Editorial title + description below the slideshow image on detail pages */}
+      {hasMetaText && (
+        <div className="slideshow-meta-strip">
+          {current.title && <h4 className="slideshow-meta-title">{current.title}</h4>}
+          {current.description && <p className="slideshow-meta-desc">{current.description}</p>}
+        </div>
+      )}
 
       {showThumbnails && count > 1 && (
         <div className="slideshow-thumbs">
@@ -203,8 +206,9 @@ export function ImageSlideshow({
               className={`slideshow-thumb ${i === safeIndex ? "active" : ""}`}
               style={i === safeIndex ? { borderColor: accentColor } : undefined}
               onClick={() => setIndex(i)}
+              title={img.title || `Photo ${i + 1}`}
             >
-              <img src={img.url} alt={img.caption || `Thumbnail ${i + 1}`} />
+              <img src={img.url} alt={img.title || `Thumbnail ${i + 1}`} />
             </button>
           ))}
         </div>
@@ -236,11 +240,7 @@ export function ImageSlideshow({
                 <X size={20} />
               </button>
 
-              <img
-                src={current.url}
-                alt={current.caption || title}
-                className="lightbox-img"
-              />
+              <img src={current.url} alt={current.title || title} className="lightbox-img" />
 
               {count > 1 && (
                 <>
@@ -263,11 +263,18 @@ export function ImageSlideshow({
                 </>
               )}
 
-              <div className="lightbox-meta">
-                <span>{current.caption || title}</span>
-                {count > 1 && (
-                  <span className="lightbox-count">
-                    {safeIndex + 1} / {count}
+              <div className="lightbox-meta" style={{ flexDirection: "column", alignItems: "center", textAlign: "center", gap: 4 }}>
+                <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+                  <strong>{current.title || title}</strong>
+                  {count > 1 && (
+                    <span className="lightbox-count">
+                      {safeIndex + 1} / {count}
+                    </span>
+                  )}
+                </div>
+                {current.description && (
+                  <span style={{ fontSize: "0.84rem", color: "rgba(255,255,255,0.78)", maxWidth: 640 }}>
+                    {current.description}
                   </span>
                 )}
               </div>

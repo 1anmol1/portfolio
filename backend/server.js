@@ -296,18 +296,18 @@ const uploadToCloudinary = async (dataUrl, folder = "portfolio") => {
   return json.secure_url;
 };
 
-const ALLOWED_IMAGE_MIMES = new Set(["jpeg", "jpg", "png", "webp", "gif"]);
+const ALLOWED_IMAGE_MIMES = new Set(["webp"]);
 
 app.post("/api/upload", requireAdmin, async (req, res) => {
   try {
     const { dataUrl, filename = "image.webp", folder = "portfolio" } = req.body || {};
     if (!dataUrl || typeof dataUrl !== "string") {
-      return res.status(400).json({ message: "Please provide a valid image file." });
+      return res.status(400).json({ message: "Please provide a valid WebP image." });
     }
     const match = dataUrl.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
     if (!match || !ALLOWED_IMAGE_MIMES.has(match[1].toLowerCase())) {
       return res.status(400).json({
-        message: "Only JPEG, PNG, WebP, or GIF images are allowed.",
+        message: "Only WebP images are accepted by the server.",
       });
     }
 
@@ -315,19 +315,18 @@ app.post("/api/upload", requireAdmin, async (req, res) => {
       const secureUrl = await uploadToCloudinary(dataUrl, folder);
       await writeActivityLog({
         action: "IMAGE_UPLOAD",
-        summary: `Uploaded image (${folder})`,
+        summary: `Uploaded WebP image (${folder})`,
         details: "Cloudinary CDN",
       });
       return res.json({ url: secureUrl, storage: "cloudinary" });
     }
 
-    const ext = match[1].toLowerCase() === "jpeg" ? "jpg" : match[1].toLowerCase();
     const baseName =
       path
         .basename(filename, path.extname(filename))
         .replace(/[^a-zA-Z0-9_-]/g, "-")
         .slice(0, 40) || "upload";
-    const safeName = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}-${baseName}.${ext}`;
+    const safeName = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}-${baseName}.webp`;
     const targetPath = path.join(UPLOADS_DIR, safeName);
 
     fs.writeFileSync(targetPath, Buffer.from(match[2], "base64"));

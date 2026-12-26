@@ -474,13 +474,13 @@ export function SinglePhotoEditor({
 
         <div className="admin-form-grid">
           <div className="admin-field">
-            <label>Caption</label>
+            <label>Title / Caption</label>
             <input
               type="text"
               className="admin-input"
-              placeholder="Optional caption"
-              value={photo.caption || ""}
-              onChange={(e) => onChange({ ...photo, caption: e.target.value })}
+              placeholder="Optional title"
+              value={photo.title ?? photo.caption ?? ""}
+              onChange={(e) => onChange({ ...photo, title: e.target.value, caption: e.target.value })}
             />
           </div>
           <div className="admin-field">
@@ -495,6 +495,16 @@ export function SinglePhotoEditor({
               <option value="banner">Banner</option>
               <option value="avatar">Avatar</option>
             </select>
+          </div>
+          <div className="admin-field span-2">
+            <label>Description</label>
+            <input
+              type="text"
+              className="admin-input"
+              placeholder="Optional description"
+              value={photo.description || ""}
+              onChange={(e) => onChange({ ...photo, description: e.target.value })}
+            />
           </div>
           <label className="admin-checkbox-row span-2">
             <input
