@@ -1,48 +1,209 @@
-import React, { useContext } from "react";
+import React, { useContext, useState } from "react";
+import { motion } from "framer-motion";
+import { Copy, ExternalLink, FileText, Mail, MapPin, Phone } from "lucide-react";
 import { PortfolioContext } from "../App";
+import { SectionTitle, renderRichText } from "./RichText";
 
-function ExternalIcon() {
+function isMobileDevice() {
+  if (typeof window === "undefined") return false;
+  const uaMobile = /Android|iPhone|iPad|iPod|IEMobile|Opera Mini|Mobile/i.test(
+    navigator.userAgent || ""
+  );
+  const coarsePointer =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches &&
+    window.innerWidth <= 1024;
+  return uaMobile || coarsePointer;
+}
+
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+  document.execCommand("copy");
+  document.body.removeChild(textarea);
+}
+
+function FixedWidthSwap({ original, swapped, active }) {
   return (
-    <svg width="11" height="11" viewBox="0 0 11 11" fill="none" style={{ opacity: 0.55 }}>
-      <path d="M1.5 9.5L9.5 1.5M9.5 1.5H4M9.5 1.5V7" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <span className="fixed-swap-grid">
+      <span className="fixed-swap-spacer" aria-hidden="true">
+        {original}
+      </span>
+      <span className="fixed-swap-visible">{active ? swapped : original}</span>
+    </span>
   );
 }
 
-function Contact() {
-  const portfolioData = useContext(PortfolioContext);
+function Contact({ meta }) {
+  const { portfolioData } = useContext(PortfolioContext);
+  const [copiedKey, setCopiedKey] = useState(null);
+  const contact = portfolioData.contact || {};
+  const contactPhoto = portfolioData.sectionPhotos?.contact;
+  const email = contact.email || "";
+  const phone = contact.phone || portfolioData.phone || "";
+  const location = contact.location !== undefined ? contact.location : (portfolioData.location || "");
+
   const socialLinks = [
-    { label: "LinkedIn", href: portfolioData.contact.linkedin },
-    { label: "GitHub", href: portfolioData.contact.github },
-    { label: "LeetCode", href: portfolioData.contact.leetcode },
-  ];
+    contact.linkedin && { label: "LinkedIn", href: contact.linkedin },
+    contact.github && { label: "GitHub", href: contact.github },
+    contact.leetcode && { label: "LeetCode", href: contact.leetcode },
+    ...(Array.isArray(contact.extraLinks)
+      ? contact.extraLinks
+          .filter((l) => l.visible !== false && l.label && l.url)
+          .map((l) => ({ label: l.label, href: l.url }))
+      : []),
+  ].filter(Boolean);
+
+  const handleSmartContactClick = async (e, key, field, value) => {
+    if (!value) return;
+    if (isMobileDevice()) return;
+    e.preventDefault();
+    try {
+      await copyText(value);
+      setCopiedKey(key);
+      setTimeout(() => {
+        setCopiedKey((prev) => (prev === key ? null : prev));
+      }, 1700);
+    } catch {
+      window.location.href =
+        field === "email"
+          ? `mailto:${value}`
+          : `tel:${value.replace(/\s+/g, "")}`;
+    }
+  };
+
   return (
     <section id="contact" className="contact-section">
       <div className="contact-glow" />
-      <div className="container" style={{ position: "relative", zIndex: 1 }}>
-        <p className="section-label fade-up">Let's Work Together</p>
-        <h2 className="section-headline fade-up" style={{ maxWidth: 600, margin: "0 auto 8px" }}>
-          Got a project in mind?
-        </h2>
-        <a href={`mailto:${portfolioData.contact.email}`} className="contact-email-link fade-up">
-          {portfolioData.contact.email}
-        </a>
+      <div className="container contact-inner">
+        {contactPhoto?.visible && contactPhoto?.url && (
+          <motion.div
+            className="contact-avatar-wrap"
+            initial={{ opacity: 0, scale: 0.92 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true, amount: "some" }}
+          >
+            <img src={contactPhoto.url} alt={contactPhoto.alt || portfolioData.name} />
+          </motion.div>
+        )}
 
-        <div className="contact-social-row fade-up">
+        <SectionTitle
+          text={meta?.headline || "Got a project or AI idea in mind?"}
+          className="contact-headline"
+          showUnderline={portfolioData.enableTitleUnderlines !== false}
+        />
+
+        {meta?.description && (
+          <motion.p
+            className="contact-description"
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: "some" }}
+            transition={{ delay: 0.1 }}
+          >
+            {renderRichText(meta.description, { allowUnderlines: portfolioData.enableUnderlines !== false })}
+          </motion.p>
+        )}
+
+        {email && (
+          <motion.a
+            href={`mailto:${email}`}
+            className="contact-email-link"
+            onClick={(e) => handleSmartContactClick(e, "big-email", "email", email)}
+            title={isMobileDevice() ? "Open email app" : "Click to copy email"}
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: "some" }}
+            transition={{ delay: 0.12 }}
+          >
+            <span>{email}</span>
+          </motion.a>
+        )}
+
+        <motion.div
+          className="contact-direct-pills"
+          initial={{ opacity: 0, y: 12 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: "some" }}
+          transition={{ delay: 0.16 }}
+        >
+          {email && (
+            <a
+              href={`mailto:${email}`}
+              className="contact-pill is-interactive"
+              onClick={(e) => handleSmartContactClick(e, "pill-email", "email", email)}
+              title={isMobileDevice() ? "Open email app" : "Click to copy email"}
+            >
+              <Mail size={14} />
+              <FixedWidthSwap
+                original={email}
+                swapped="Copied"
+                active={copiedKey === "pill-email"}
+              />
+              {!isMobileDevice() && <Copy size={12} className="contact-copy-hint" />}
+            </a>
+          )}
+          {phone && (
+            <a
+              href={`tel:${phone.replace(/\s+/g, "")}`}
+              className="contact-pill is-interactive"
+              onClick={(e) => handleSmartContactClick(e, "pill-phone", "phone", phone)}
+              title={isMobileDevice() ? "Call phone number" : "Click to copy phone number"}
+            >
+              <Phone size={14} />
+              <FixedWidthSwap
+                original={phone}
+                swapped="Copied"
+                active={copiedKey === "pill-phone"}
+              />
+              {!isMobileDevice() && <Copy size={12} className="contact-copy-hint" />}
+            </a>
+          )}
+          {location && (
+            <span className="contact-pill">
+              <MapPin size={14} /> {location}
+            </span>
+          )}
+        </motion.div>
+
+        <motion.div
+          className="contact-social-row"
+          initial={{ opacity: 0, y: 14 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: "some" }}
+          transition={{ delay: 0.2 }}
+        >
           {socialLinks.map((s) => (
-            <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" className="social-link">
-              {s.label} <ExternalIcon />
+            <a
+              key={`${s.label}-${s.href}`}
+              href={s.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="social-link"
+            >
+              {s.label} <ExternalLink size={13} />
             </a>
           ))}
-          <a
-            href={portfolioData.contact.resume}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-primary"
-          >
-            View Resume
-          </a>
-        </div>
+          {contact.resume && (
+            <a
+              href={contact.resume}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-primary"
+            >
+              <FileText size={14} /> View Resume
+            </a>
+          )}
+        </motion.div>
       </div>
     </section>
   );

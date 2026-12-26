@@ -1,63 +1,76 @@
-import React, { useEffect } from "react";
-import Lenis from "lenis";
+import React, { useContext } from "react";
+import { PortfolioContext } from "../App";
 import Navbar from "../components/Navbar.jsx";
 import Hero from "../components/Hero.jsx";
-import About from "../components/About.jsx";
+import { AboutSection, EducationSection, ExperienceSection } from "../components/About.jsx";
 import Projects from "../components/Projects.jsx";
 import Skills from "../components/Skills.jsx";
+import Achievements from "../components/Achievements.jsx";
+import CustomSection from "../components/CustomSection.jsx";
 import Contact from "../components/Contact.jsx";
 import Footer from "../components/Footer.jsx";
+import ScrollProgress from "../components/ScrollProgress.jsx";
 
 function Home() {
-  useEffect(() => {
-    // Lenis smooth scroll
-    const lenis = new Lenis({
-      duration: 1.15,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-    });
-    let rafId;
-    const raf = (time) => {
-      lenis.raf(time);
-      rafId = requestAnimationFrame(raf);
-    };
-    rafId = requestAnimationFrame(raf);
+  const { portfolioData } = useContext(PortfolioContext);
 
-    // Scroll-reveal
-    const revealObserver = new IntersectionObserver(
-      (entries) => entries.forEach((e) => { if (e.isIntersecting) e.target.classList.add("visible"); }),
-      { threshold: 0.12 }
-    );
-    document.querySelectorAll(".fade-up").forEach((el) => revealObserver.observe(el));
+  const sectionOrder = [...(portfolioData.sections || [])]
+    .filter((s) => s.visible !== false)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
-    // Restore scroll position
-    const savedScroll = sessionStorage.getItem("portfolio-scroll-pos");
-    if (savedScroll) {
-      // Force instantaneous scroll restoration
-      window.scrollTo({ top: parseInt(savedScroll, 10), behavior: "instant" });
-      setTimeout(() => {
-        lenis.scrollTo(parseInt(savedScroll, 10), { immediate: true });
-      }, 50);
+  const customMap = new Map(
+    (portfolioData.customSections || []).map((cs) => [cs.id, cs])
+  );
+
+  const renderedIds = new Set();
+
+  const renderSection = (sec, index) => {
+    renderedIds.add(sec.id);
+    if (sec.type === "hero") return <Hero key={sec.id} meta={sec} />;
+    if (sec.type === "about") return <AboutSection key={sec.id} meta={sec} />;
+    if (sec.type === "education") {
+      return <EducationSection key={sec.id} meta={sec} />;
     }
+    if (sec.type === "experience") {
+      return <ExperienceSection key={sec.id} meta={sec} />;
+    }
+    if (sec.type === "projects") return <Projects key={sec.id} meta={sec} />;
+    if (sec.type === "skills") return <Skills key={sec.id} meta={sec} />;
+    if (sec.type === "achievements") {
+      return <Achievements key={sec.id} meta={sec} />;
+    }
+    if (sec.type === "contact") return <Contact key={sec.id} meta={sec} />;
 
-    return () => {
-      // Save scroll position right before we unmount (e.g. clicking a project)
-      sessionStorage.setItem("portfolio-scroll-pos", window.scrollY.toString());
-      lenis.destroy();
-      cancelAnimationFrame(rafId);
-      revealObserver.disconnect();
-    };
-  }, []);
+    const customSec = customMap.get(sec.id);
+    if (customSec) {
+      return (
+        <CustomSection
+          key={customSec.id}
+          section={customSec}
+          isAlt={index % 2 === 0}
+        />
+      );
+    }
+    return null;
+  };
+
+  const extraCustomSections = (portfolioData.customSections || []).filter(
+    (cs) => cs.visible !== false && !renderedIds.has(cs.id)
+  );
 
   return (
     <>
+      <ScrollProgress />
       <Navbar visible={true} />
       <main>
-        <Hero />
-        <About />
-        <Projects />
-        <Skills />
-        <Contact />
+        {sectionOrder.map((sec, idx) => renderSection(sec, idx))}
+        {extraCustomSections.map((cs, idx) => (
+          <CustomSection
+            key={cs.id}
+            section={cs}
+            isAlt={idx % 2 === 0}
+          />
+        ))}
       </main>
       <Footer />
     </>

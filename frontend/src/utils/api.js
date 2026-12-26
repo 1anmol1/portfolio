@@ -1,0 +1,304 @@
+import { defaultPortfolioData, normalizePortfolioData } from "../data/portfolioData";
+
+const LOCAL_DATA_KEY = "portfolio-cms-local-data-v1";
+const ADMIN_TOKEN_KEY = "portfolio-admin-token";
+
+export const getApiBase = () => {
+  if (process.env.REACT_APP_API_URL) {
+    return process.env.REACT_APP_API_URL.replace(/\/$/, "");
+  }
+  return process.env.NODE_ENV === "production" ? "" : "http://localhost:5005";
+};
+
+export const getStoredToken = () => localStorage.getItem(ADMIN_TOKEN_KEY) || "";
+export const setStoredToken = (token) => {
+  if (token) localStorage.setItem(ADMIN_TOKEN_KEY, token);
+  else localStorage.removeItem(ADMIN_TOKEN_KEY);
+};
+
+export const getLocalDraft = () => {
+  try {
+    const raw = localStorage.getItem(LOCAL_DATA_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+};
+
+export const saveLocalDraft = (data) => {
+  try {
+    localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify(data));
+    return true;
+  } catch (err) {
+    console.warn("Could not save draft locally (storage full?):", err);
+    return false;
+  }
+};
+
+export const clearLocalDraft = () => {
+  localStorage.removeItem(LOCAL_DATA_KEY);
+};
+
+export async function checkHealth() {
+  try {
+    const res = await fetch(`${getApiBase()}/api/health`);
+    if (!res.ok) return { reachable: false, dbConnected: false, storageMode: "inline" };
+    const json = await res.json();
+    return { reachable: true, ...json };
+  } catch {
+    return { reachable: false, dbConnected: false, storageMode: "inline" };
+  }
+}
+
+export async function fetchPortfolio() {
+  const localDraft = getLocalDraft();
+  try {
+    const res = await fetch(`${getApiBase()}/api/portfolio`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const dbConnected = Boolean(json?._meta?.dbConnected);
+    const meta = json?._meta || { source: "mongodb", dbConnected };
+
+    // If DB is not connected yet and user has edited locally in preview mode, show local edits
+    if (!dbConnected && localDraft) {
+      return {
+        data: normalizePortfolioData(localDraft),
+        meta: { source: "local", dbConnected: false },
+      };
+    }
+
+    return {
+      data: normalizePortfolioData(json),
+      meta,
+    };
+  } catch {
+    if (localDraft) {
+      return {
+        data: normalizePortfolioData(localDraft),
+        meta: { source: "local", dbConnected: false },
+      };
+    }
+    return {
+      data: normalizePortfolioData(defaultPortfolioData),
+      meta: { source: "default", dbConnected: false },
+    };
+  }
+}
+
+export async function loginAdmin(username, password) {
+  const res = await fetch(`${getApiBase()}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(json.message || "Invalid username or password.");
+  }
+  setStoredToken(json.token);
+  return json;
+}
+
+export async function verifyAdminToken(token) {
+  if (!token) return { valid: false };
+  try {
+    const res = await fetch(`${getApiBase()}/api/auth/verify`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return { valid: false };
+    return await res.json();
+  } catch {
+    return { valid: false, offline: true };
+  }
+}
+
+export async function savePortfolio(data, token) {
+  const cleanPayload = { ...data };
+  delete cleanPayload._meta;
+  delete cleanPayload._id;
+  delete cleanPayload.__v;
+
+  // Always update local copy so preview stays responsive even offline
+  try {
+    const res = await fetch(`${getApiBase()}/api/portfolio`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(cleanPayload),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      throw new Error("UNAUTHORIZED");
+    }
+    if (!res.ok) {
+      // Fallback to localStorage when DB isn't connected yet
+      if (res.status === 503) {
+        saveLocalDraft(cleanPayload);
+        return {
+          data: normalizePortfolioData(cleanPayload),
+          meta: { source: "local", dbConnected: false },
+          warning: json.message || "Saved locally. Connect MONGO_URI to persist to MongoDB.",
+        };
+      }
+      throw new Error(json.message || "Failed to save portfolio.");
+    }
+    clearLocalDraft();
+    return {
+      data: normalizePortfolioData(json),
+      meta: json._meta || { source: "mongodb", dbConnected: true },
+    };
+  } catch (err) {
+    if (err.message === "UNAUTHORIZED") throw err;
+    saveLocalDraft(cleanPayload);
+    return {
+      data: normalizePortfolioData(cleanPayload),
+      meta: { source: "local", dbConnected: false },
+      warning: "Backend unreachable. Changes saved locally in this browser until your database is connected.",
+    };
+  }
+}
+
+// Client-side image compression and WebP conversion so uploaded photos stay fast and DB-friendly
+export function compressImageToDataUrl(file, maxWidth = 1400, initialQuality = 0.82, maxBytes = 420 * 1024) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read file."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image file."));
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+
+        let width = img.width;
+        let height = img.height;
+        const baseScale = Math.min(1, maxWidth / Math.max(width, 1));
+        width = Math.max(1, Math.round(width * baseScale));
+        height = Math.max(1, Math.round(height * baseScale));
+
+        const estimateBytes = (dataUrl) => {
+          const base64 = dataUrl.split(",")[1] || "";
+          return Math.floor((base64.length * 3) / 4);
+        };
+
+        let result = "";
+        let quality = initialQuality;
+
+        // Iteratively compress and shrink if needed to hit target WebP size
+        for (let attempt = 0; attempt < 6; attempt++) {
+          canvas.width = width;
+          canvas.height = height;
+          ctx.clearRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+
+          result = canvas.toDataURL("image/webp", quality);
+          if (!result.startsWith("data:image/webp")) {
+            result = canvas.toDataURL("image/jpeg", quality);
+          }
+
+          if (estimateBytes(result) <= maxBytes) break;
+
+          if (quality > 0.56) {
+            quality = Math.max(0.5, quality - 0.12);
+          } else {
+            width = Math.max(480, Math.round(width * 0.82));
+            height = Math.max(320, Math.round(height * 0.82));
+          }
+        }
+
+        resolve(result);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export function safeHref(url) {
+  if (!url || typeof url !== "string") return "";
+  const trimmed = url.trim();
+  if (
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("mailto:") ||
+    trimmed.startsWith("tel:") ||
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("#")
+  ) {
+    return trimmed;
+  }
+  return "";
+}
+
+export async function uploadResumePdf(file, token = "") {
+  if (!file || file.type !== "application/pdf") {
+    throw new Error("Please select a valid PDF file.");
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("Resume PDF must be smaller than 10 MB.");
+  }
+
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read PDF file."));
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsDataURL(file);
+  });
+
+  const res = await fetch(`${getApiBase()}/api/upload-resume`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      dataUrl,
+      filename: file.name || "Anmol_Patil_Resume.pdf",
+    }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(json.message || "Failed to upload resume PDF.");
+  }
+  return json;
+}
+
+export async function uploadImage(file, folder = "portfolio", token = "") {
+  const dataUrl = await compressImageToDataUrl(file);
+  const webpFilename = (file.name || "image")
+    .replace(/\.[^.]+$/, "")
+    .replace(/[^a-zA-Z0-9_-]/g, "-") + ".webp";
+
+  try {
+    const res = await fetch(`${getApiBase()}/api/upload`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        dataUrl,
+        filename: webpFilename,
+        folder,
+      }),
+    });
+    if (!res.ok) {
+      throw new Error("Server upload unavailable");
+    }
+    const json = await res.json();
+    return {
+      url: json.url || dataUrl,
+      storage: json.storage || "inline",
+      format: "webp",
+    };
+  } catch {
+    return {
+      url: dataUrl,
+      storage: "inline",
+      format: "webp",
+    };
+  }
+}

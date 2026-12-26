@@ -1,0 +1,71 @@
+import React from "react";
+import {
+  Award,
+  BookOpen,
+  Brain,
+  Briefcase,
+  Code2,
+  Cpu,
+  Database,
+  ExternalLink,
+  Flame,
+  FolderGit2,
+  Globe,
+  GraduationCap,
+  Heart,
+  Home,
+  Layers,
+  LayoutGrid,
+  Link2,
+  Mail,
+  Medal,
+  Rocket,
+  Shield,
+  Sparkles,
+  Star,
+  Terminal,
+  Trophy,
+  User,
+  Wrench,
+  Zap,
+} from "lucide-react";
+
+const ICON_COMPONENTS = {
+  Award,
+  BookOpen,
+  Brain,
+  Briefcase,
+  Code: Code2,
+  Code2,
+  Cpu,
+  Database,
+  ExternalLink,
+  Flame,
+  Folder: FolderGit2,
+  Globe,
+  GraduationCap,
+  Heart,
+  Home,
+  Layers,
+  Grid: LayoutGrid,
+  LayoutGrid,
+  Link: Link2,
+  Mail,
+  Medal,
+  Rocket,
+  Shield,
+  Sparkles,
+  Star,
+  Terminal,
+  Trophy,
+  User,
+  Wrench,
+  Zap,
+};
+
+export const ICON_OPTIONS = Object.keys(ICON_COMPONENTS);
+
+export function DynamicIcon({ name, size = 18, className = "", style }) {
+  const Icon = ICON_COMPONENTS[name] || Sparkles;
+  return <Icon size={size} className={className} style={style} />;
+}

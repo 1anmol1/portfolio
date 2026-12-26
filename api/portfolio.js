@@ -1,40 +1,90 @@
 const mongoose = require("mongoose");
+const defaultPortfolioData = require("../backend/models/defaultPortfolioData");
+const { verifyToken, extractBearer } = require("../backend/middleware/auth");
 
-// We don't redefine the model if it already exists (Next.js/Vercel hot-reloading workaround)
-const PortfolioSchema = new mongoose.Schema({}, { strict: false });
+const PortfolioSchema = new mongoose.Schema({}, { strict: false, timestamps: true });
 const Portfolio = mongoose.models.Portfolio || mongoose.model("Portfolio", PortfolioSchema);
 
-module.exports = async (req, res) => {
-  // Set CORS headers
-  res.setHeader("Access-Control-Allow-Credentials", true);
+const setCors = (res) => {
+  res.setHeader("Access-Control-Allow-Credentials", "true");
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS,PATCH,DELETE,POST,PUT");
   res.setHeader(
     "Access-Control-Allow-Headers",
-    "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version"
+    "Content-Type, Authorization, X-Requested-With"
   );
+};
 
+module.exports = async (req, res) => {
+  setCors(res);
   if (req.method === "OPTIONS") {
-    res.status(200).end();
-    return;
+    return res.status(200).end();
   }
 
   try {
-    const MONGO_URI = process.env.MONGO_URI || "mongodb+srv://patilanmolkop_db_user:L3FCoQ8vMQHI3XVW@cluster0.b0nkq00.mongodb.net/?appName=Cluster0";
-    
+    const MONGO_URI = process.env.MONGO_URI;
+    if (!MONGO_URI) {
+      if (req.method === "GET") {
+        return res.status(200).json({
+          ...defaultPortfolioData,
+          _meta: { source: "default", dbConnected: false },
+        });
+      }
+      return res.status(503).json({
+        message: "MONGO_URI is not configured in environment variables.",
+        dbConnected: false,
+      });
+    }
+
     if (mongoose.connection.readyState !== 1) {
       await mongoose.connect(MONGO_URI);
     }
-    
-    const data = await Portfolio.findOne();
-    
-    if (!data) {
-      return res.status(404).json({ message: "Portfolio data not found" });
+
+    if (req.method === "GET") {
+      let data = await Portfolio.findOne();
+      if (!data) {
+        data = await Portfolio.create(defaultPortfolioData);
+      }
+      const obj = typeof data.toObject === "function" ? data.toObject() : { ...data };
+      delete obj.__v;
+      return res.status(200).json({
+        ...obj,
+        _meta: { source: "mongodb", dbConnected: true },
+      });
     }
-    
-    res.status(200).json(data);
+
+    if (req.method === "PUT") {
+      const token = extractBearer(req);
+      if (!verifyToken(token)) {
+        return res.status(401).json({ message: "Unauthorized." });
+      }
+      const incoming = { ...(req.body || {}) };
+      delete incoming._id;
+      delete incoming.__v;
+      delete incoming._meta;
+      delete incoming.createdAt;
+      delete incoming.updatedAt;
+
+      const existing = await Portfolio.findOne();
+      const updated = existing
+        ? await Portfolio.findByIdAndUpdate(
+            existing._id,
+            { $set: incoming },
+            { new: true, runValidators: false }
+          )
+        : await Portfolio.create(incoming);
+
+      const obj = typeof updated.toObject === "function" ? updated.toObject() : { ...updated };
+      delete obj.__v;
+      return res.status(200).json({
+        ...obj,
+        _meta: { source: "mongodb", dbConnected: true },
+      });
+    }
+
+    return res.status(405).json({ message: "Method not allowed" });
   } catch (error) {
-    console.error("Error in serverless function:", error);
-    res.status(500).json({ message: "Internal server error" });
+    console.error("Error in portfolio serverless function:", error);
+    return res.status(500).json({ message: "Internal server error" });
   }
 };

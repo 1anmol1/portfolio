@@ -1,52 +1,108 @@
-import React, { useContext } from "react";
+import React, { useContext, useMemo } from "react";
+import { motion } from "framer-motion";
 import { PortfolioContext } from "../App";
+import { DynamicIcon } from "../utils/iconMap";
+import { collectLinkTargets, findSkillTarget } from "../utils/skillLinks";
+import { SectionTitle } from "./RichText";
+import SectionPhoto from "./SectionPhoto";
 
-const SKILL_GROUPS = [
-  { label: "Languages", key: "languages" },
-  { label: "Frameworks & UI", key: "frameworks" },
-  { label: "Databases & Cloud", key: "databases" },
-  { label: "APIs, Auth & Tools", key: "tools" },
-];
+function Skills({ meta }) {
+  const { portfolioData } = useContext(PortfolioContext);
+  const showTitleUnderline = portfolioData.enableTitleUnderlines !== false;
+  const groups = (portfolioData.skillGroups || []).filter(
+    (g) => g.visible !== false && Array.isArray(g.items) && g.items.length > 0
+  );
 
-function Skills() {
-  const portfolioData = useContext(PortfolioContext);
-  const { skills, achievements } = portfolioData;
+  const targets = useMemo(() => collectLinkTargets(portfolioData), [portfolioData]);
+
+  if (groups.length === 0) return null;
+
+  const handleSkillClick = (target) => {
+    if (!target) return;
+    const selector = `[data-card-key="${target.key}"]`;
+
+    const focusAndPop = () => {
+      const el = document.querySelector(selector);
+      if (!el) return;
+      document.querySelectorAll(".is-card-popped").forEach((node) => {
+        node.classList.remove("is-card-popped");
+      });
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(() => {
+        void el.offsetWidth;
+        el.classList.add("is-card-popped");
+        setTimeout(() => {
+          el.classList.remove("is-card-popped");
+        }, 2200);
+      }, 320);
+    };
+
+    if (!document.querySelector(selector) && target.type === "Project") {
+      window.dispatchEvent(new Event("portfolio:expand-projects"));
+      setTimeout(focusAndPop, 120);
+      return;
+    }
+    focusAndPop();
+  };
 
   return (
     <section id="skills" className="section">
       <div className="container">
-        <p className="section-label fade-up">Capabilities</p>
-        <h2 className="section-headline fade-up">Skills & Stack</h2>
-        <p className="section-body fade-up">
-          Technologies I use to build fast, scalable, production-ready products.
-        </p>
-
-        <div className="skills-group fade-up">
-          {SKILL_GROUPS.map((group) => (
-            <div key={group.key} className="skills-group" style={{ marginTop: 32 }}>
-              <p className="skills-group-label">{group.label}</p>
-              <div className="skills-chips">
-                {skills[group.key].map((s, i) => (
-                  <span className="skill-chip" key={i}>{s}</span>
-                ))}
-              </div>
-            </div>
-          ))}
+        <div className="section-head-row">
+          <div>
+            <SectionTitle
+              text={meta?.headline === "Skills & Stack" ? "Skills" : (meta?.headline || "Skills")}
+              showUnderline={showTitleUnderline}
+            />
+            <p className="section-body">
+              {meta?.description ||
+                "Tap any underlined skill to jump to and highlight the project, company, or achievement mentioning it."}
+            </p>
+          </div>
         </div>
 
-        {/* Achievements */}
-        <div style={{ marginTop: 80 }}>
-          <p className="section-label fade-up">Recognition</p>
-          <h2 className="section-headline fade-up">Honours & Achievements</h2>
-          <div className="achievements-grid" style={{ marginTop: 40 }}>
-            {achievements.map((a, i) => (
-              <div className="achievement-cell fade-up" key={i}>
-                <span className="achievement-icon">{a.icon}</span>
-                <div className="achievement-title">{a.title}</div>
-                <div className="achievement-desc">{a.description}</div>
+        <SectionPhoto photo={portfolioData.sectionPhotos?.skills} fallbackAlt="Skills" variant="banner" />
+
+        <div className="skills-bento-grid">
+          {groups.map((group, idx) => (
+            <motion.div
+              key={group.id || idx}
+              className={`skill-group-card ${idx === 0 ? "is-primary-group" : ""}`}
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: "some" }}
+              transition={{ duration: 0.42, delay: idx * 0.04 }}
+            >
+              <div className="skill-group-head">
+                <DynamicIcon name={group.icon || "Code"} size={18} className="skill-group-icon-plain" />
+                <h3 className="skill-group-title">{group.label}</h3>
               </div>
-            ))}
-          </div>
+
+              <div className="skills-plain-list">
+                {group.items.map((skill, i) => {
+                  const target = findSkillTarget(portfolioData, skill, targets);
+                  if (target) {
+                    return (
+                      <button
+                        type="button"
+                        key={i}
+                        className="skill-item-text is-clickable"
+                        onClick={() => handleSkillClick(target)}
+                        title={`Highlight ${target.type}: ${target.title}`}
+                      >
+                        {skill}
+                      </button>
+                    );
+                  }
+                  return (
+                    <span className="skill-item-text" key={i}>
+                      {skill}
+                    </span>
+                  );
+                })}
+              </div>
+            </motion.div>
+          ))}
         </div>
       </div>
     </section>

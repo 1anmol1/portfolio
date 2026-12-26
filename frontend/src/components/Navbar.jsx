@@ -1,132 +1,158 @@
-import React, { useContext } from "react";
-import { PortfolioContext } from "../App";
-import { Link, useLocation } from "react-router-dom";
-import { ThemeContext } from "../App.jsx";
+import React, { useContext, useState, useEffect } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Moon, Sun, FileText } from "lucide-react";
+import { PortfolioContext, ThemeContext } from "../App";
+import { DynamicIcon } from "../utils/iconMap";
 
-const NAV_ITEMS = [
-  { label: "About",    href: "/#about" },
-  { label: "Projects", href: "/#projects" },
-  { label: "Skills",   href: "/#skills" },
-  { label: "Contact",  href: "/#contact" },
-];
-
-/* ── Mobile bottom nav icons ─────────────────────────────────── */
-function HomeIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-      <path d="M3 9.5L10 3l7 6.5V17a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/>
-    </svg>
-  );
-}
-function UserIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-      <circle cx="10" cy="7" r="3.5" stroke="currentColor" strokeWidth="1.4"/>
-      <path d="M3 17c0-3.314 3.134-6 7-6s7 2.686 7 6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-    </svg>
-  );
-}
-function GridIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-      <rect x="3" y="3" width="6" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.4"/>
-      <rect x="11" y="3" width="6" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.4"/>
-      <rect x="3" y="11" width="6" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.4"/>
-      <rect x="11" y="11" width="6" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.4"/>
-    </svg>
-  );
-}
-function CodeIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-      <path d="M7 5L3 10l4 5M13 5l4 5-4 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-    </svg>
-  );
-}
-function MailIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-      <rect x="2" y="4" width="16" height="12" rx="2" stroke="currentColor" strokeWidth="1.4"/>
-      <path d="M2 7l8 5 8-5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-    </svg>
-  );
-}
-function SunIcon({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 14 14" fill="none">
-      <circle cx="7" cy="7" r="3" stroke="currentColor" strokeWidth="1.3"/>
-      <path d="M7 1v1.5M7 11.5V13M1 7h1.5M11.5 7H13M2.93 2.93l1.06 1.06M10.01 10.01l1.06 1.06M11.07 2.93L10.01 3.99M3.99 10.01l-1.06 1.06"
-        stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
-    </svg>
-  );
-}
-function MoonIcon({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 14 14" fill="none">
-      <path d="M12 8.5A5 5 0 015.5 2c-.2 0-.4.01-.6.03A6 6 0 1011.97 9.1c.01-.2.03-.4.03-.6z"
-        stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
-    </svg>
-  );
-}
-
-const MOBILE_NAV = [
-  { label: "Home",     href: "/#hero",     Icon: HomeIcon },
-  { label: "About",    href: "/#about",    Icon: UserIcon },
-  { label: "Work",     href: "/#projects", Icon: GridIcon },
-  { label: "Skills",   href: "/#skills",   Icon: CodeIcon },
-  { label: "Contact",  href: "/#contact",  Icon: MailIcon },
-];
-
-/* ── Navbar component ────────────────────────────────────────── */
-function Navbar({ visible }) {
-  const portfolioData = useContext(PortfolioContext);
+function Navbar({ visible = true }) {
+  const { portfolioData } = useContext(PortfolioContext);
   const { theme, toggleTheme } = useContext(ThemeContext);
   const location = useLocation();
+  const navigate = useNavigate();
   const isHome = location.pathname === "/";
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const navItems = [...(portfolioData.navbar || [])]
+    .filter((item) => item.visible !== false)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+  const mobileItems = navItems.filter((item) => item.showOnMobile !== false).slice(0, 5);
+
+  const handleNavClick = (e, item) => {
+    const href = item.href || "#";
+    if (item.isExternal || href.startsWith("http")) {
+      return;
+    }
+    if (href.startsWith("#")) {
+      e.preventDefault();
+      const targetId = href.slice(1);
+      if (!isHome) {
+        navigate("/");
+        setTimeout(() => {
+          document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth" });
+        }, 120);
+      } else {
+        document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth" });
+      }
+      return;
+    }
+    if (href.startsWith("/#")) {
+      e.preventDefault();
+      const targetId = href.slice(2);
+      if (!isHome) {
+        navigate("/");
+        setTimeout(() => {
+          document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth" });
+        }, 120);
+      } else {
+        document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth" });
+      }
+      return;
+    }
+    if (href.startsWith("/")) {
+      e.preventDefault();
+      navigate(href);
+    }
+  };
 
   return (
     <>
-      {/* ── Desktop top nav ─────────────────────────────────── */}
-      <div className={`nav-wrapper ${visible || !isHome ? "visible" : "hidden"}`}>
-        <nav className="navbar">
-          <Link to="/" className="nav-logo-link">Hero</Link>
-
-          {NAV_ITEMS.map(({ label, href }) => (
-            <a key={href} href={href} className="nav-link">{label}</a>
-          ))}
-
-          {/* Theme toggle — desktop */}
-          <button className="theme-toggle" onClick={toggleTheme} title="Toggle theme">
-            <span className="theme-toggle-icon">
-              {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-            </span>
-            {theme === "dark" ? "Light" : "Dark"}
-          </button>
-
-          <a
-            href={portfolioData.contact.resume}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-primary nav-resume-btn"
+      <div className={`nav-wrapper ${visible || !isHome ? "visible" : "hidden"} ${scrolled ? "is-scrolled" : ""}`}>
+        <nav className="navbar" aria-label="Primary navigation">
+          <Link
+            to="/"
+            className="nav-logo-link"
+            onClick={() => {
+              if (isHome) window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
           >
-            Resume
-          </a>
+            <span className="nav-logo-dot" />
+            <span>{portfolioData.brandText || portfolioData.name}</span>
+          </Link>
+
+          <div className="nav-links-group">
+            {navItems.map((item) => (
+              <a
+                key={item.id}
+                href={item.href}
+                target={item.isExternal || item.href?.startsWith("http") ? "_blank" : undefined}
+                rel={item.isExternal || item.href?.startsWith("http") ? "noopener noreferrer" : undefined}
+                className="nav-link"
+                onClick={(e) => handleNavClick(e, item)}
+              >
+                {item.label}
+              </a>
+            ))}
+          </div>
+
+          <div className="nav-actions-group">
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={toggleTheme}
+              title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              aria-label="Toggle theme"
+            >
+              {theme === "dark" ? <Sun size={14} /> : <Moon size={14} />}
+              <span>{theme === "dark" ? "Light" : "Dark"}</span>
+            </button>
+
+            {portfolioData.contact?.resume && (
+              <a
+                href={portfolioData.contact.resume}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary nav-resume-btn"
+              >
+                <FileText size={13} />
+                Resume
+              </a>
+            )}
+          </div>
         </nav>
       </div>
 
-      {/* ── Mobile bottom nav ───────────────────────────────── */}
-      <nav className="mobile-bottom-nav">
+      {/* Mobile bottom nav */}
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
         <div className="mobile-bottom-nav-inner">
-          {MOBILE_NAV.map(({ label, href, Icon }) => (
-            <a key={href} href={href} className="mobile-nav-item">
-              <Icon />
-              {label}
+          <a
+            href="/#hero"
+            className="mobile-nav-item"
+            onClick={(e) => handleNavClick(e, { href: "#hero", isExternal: false })}
+          >
+            <DynamicIcon name="Home" size={18} />
+            <span>Home</span>
+          </a>
+
+          {mobileItems.map((item) => (
+            <a
+              key={item.id}
+              href={item.href}
+              target={item.isExternal || item.href?.startsWith("http") ? "_blank" : undefined}
+              rel={item.isExternal || item.href?.startsWith("http") ? "noopener noreferrer" : undefined}
+              className="mobile-nav-item"
+              onClick={(e) => handleNavClick(e, item)}
+            >
+              <DynamicIcon name={item.icon || "Link"} size={18} />
+              <span>{item.label}</span>
             </a>
           ))}
-          {/* Theme toggle in mobile nav — same SVG icons as desktop */}
-          <button className="mobile-nav-item" onClick={toggleTheme} title="Toggle theme">
-            {theme === "dark" ? <SunIcon size={20} /> : <MoonIcon size={20} />}
-            {theme === "dark" ? "Light" : "Dark"}
+
+          <button
+            type="button"
+            className="mobile-nav-item"
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+          >
+            {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+            <span>{theme === "dark" ? "Light" : "Dark"}</span>
           </button>
         </div>
       </nav>

@@ -1,0 +1,47 @@
+# Anmol Patil
+
+> Full Stack Developer, Computer Science undergraduate, and Applied AI/ML Engineer based in Kolhapur, Maharashtra, India. Open to Full Time Roles, Internships, Connect, Collab, and Product Engineering.
+
+## Contact
+- Email: patilanmolkop@gmail.com
+- Phone: +91 9834628034
+- Location: Kolhapur, Maharashtra, India
+- LinkedIn: https://www.linkedin.com/in/patil-anmol/
+- GitHub: https://github.com/1anmol1
+- LeetCode: https://leetcode.com/u/1anmol1/
+- Resume PDF: /Anmol_Patil_Resume_Sept_26.pdf
+
+## Summary
+Specializes in MERN stack (MongoDB, Express.js, React.js, Node.js), Python, FastAPI ML services, Model Context Protocol (MCP), LLM-powered web apps, PostgreSQL, MySQL, AWS, Google Cloud, Docker, REST/GraphQL APIs, WebSockets, and CI/CD pipelines.
+
+## Education
+- B.Tech, Computer Science and Engineering | Sanjay Ghodawat University, Kolhapur | 08/2024 - 05/2027 | 8.51
+- B.Tech, Electronics and Telecommunication (Transferred) | Government College of Engineering, Karad | 08/2023 - 05/2024 | 9.18
+- HSC (Class 12) | Jaysingpur College, Jaysingpur | 06/2021 - 05/2023 | 92.50% (1st Rank Taluka Level)
+- SSC (Class 10) | Laxminarayan Malu Highschool, Jaysingpur | 06/2020 - 07/2021 | 99.60%
+
+## Experience
+- Website Development Intern | Brandkrit Technologies (Pune, India, Remote) | 12/2025 - Present
+- Full Stack Web Developer Intern | Yukti Yantra (Kolhapur, India, Remote) | 07/2025 - 12/2025 (optimized PostgreSQL queries for 20% faster retrieval)
+
+## Projects
+1. **Karyakshetram** - Retail Expansion Intelligence (MERN + FastAPI ML adapter, LLM narratives, Leaflet, Docker). GitHub: https://github.com/1anmol1/Karyakshetram
+2. **InteDesign** - AI Interior Design Portal (React.js, Python, FastAPI, Generative AI, Cloudinary). Live: https://intedesignbyanmol.vercel.app/
+3. **MixPort** - Personal Spotify Library PWA (Python background worker, OAuth PKCE, Render). GitHub: https://github.com/1anmol1/Spotify-Premium
+4. **CleanConnect** - Smart City AI & IoT Platform (React.js, Node.js, MongoDB Atlas, ESP32, AI APIs, Google Maps API). Live: https://cleanconnectbyanmol.vercel.app/
+5. **Dairy Management System** - B2B Multi-Tenant SaaS Platform (React.js, Node.js, PostgreSQL, AWS, JWT, WebSockets, Docker, CI/CD). Live: https://dairymanagementanmol.vercel.app/
+
+## Achievements
+- Best Business Pitch - Triwizathon 2026 National Level Hackathon, Sanjay Ghodawat University, Kolhapur
+- Swiggy Builders Club - Selected Participant (Developer Builder Program)
+- IET India Scholarship Award 2026 - West Region Shortlist (Top 150 nationwide out of 48,761 applicants)
+- 2nd Rank - Prarambha 2025 Hackathon (CleanConnect)
+- 1st Rank - National Science Day Intercollegiate Competition (Smart Dustbin prototype)
+- 1st Rank - Taluka Level (HSC Class 12 Board Examinations)
+
+## Core Skills
+- AI & ML: Python, Machine Learning, Generative AI, LLM Integration, FastAPI ML Services, Model Context Protocol (MCP), Predictive Scoring, Prompt Engineering, AI APIs
+- Languages: C, C++, Java, Python, JavaScript (ES6+), TypeScript, SQL, HTML5, CSS3
+- Frameworks & UI: React.js, Node.js, Express.js, FastAPI, Tailwind CSS, Leaflet, Framer Motion, Figma
+- Databases & Cloud: MongoDB, PostgreSQL, MySQL, DynamoDB, AWS, Google Cloud, Docker, Vercel, Render, Hostinger
+- APIs, Auth & Tools: REST APIs, GraphQL, WebSockets, JWT, OAuth PKCE, Git/GitHub, Postman, Cloudinary, CI/CD

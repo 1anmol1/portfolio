@@ -2,15 +2,20 @@ import React, { useContext } from "react";
 import { PortfolioContext } from "../App";
 
 function Footer() {
-  const portfolioData = useContext(PortfolioContext);
+  const { portfolioData } = useContext(PortfolioContext);
+  const year = new Date().getFullYear();
+
   return (
     <footer className="footer">
       <div className="container footer-inner">
         <div className="footer-left">
-          © {new Date().getFullYear()} {portfolioData.name}. Built with React.
+          © {year} {portfolioData.name}.
+          {portfolioData.footer?.left ? ` ${portfolioData.footer.left}` : ""}
         </div>
         <div className="footer-right">
-          Designed & developed by Anmol Patil
+          <span>
+            {portfolioData.footer?.right || `Designed and engineered by ${portfolioData.name}`}
+          </span>
         </div>
       </div>
     </footer>

@@ -1,32 +1,371 @@
-require("dotenv").config();
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, ".env") });
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
+const fs = require("fs");
+const crypto = require("crypto");
 const Portfolio = require("./models/Portfolio");
+const ResumeAsset = require("./models/ResumeAsset");
+const defaultPortfolioData = require("./models/defaultPortfolioData");
+const {
+  signToken,
+  verifyToken,
+  extractBearer,
+  requireAdmin,
+  checkCredentials,
+  isUsingDefaultPassword,
+} = require("./middleware/auth");
 
 const app = express();
-app.use(cors());
-app.use(express.json());
+app.disable("x-powered-by");
+
+// Security headers
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  next();
+});
+
+app.use(
+  cors({
+    origin: process.env.ALLOWED_ORIGIN ? process.env.ALLOWED_ORIGIN.split(",").map((s) => s.trim()) : true,
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
+app.use(express.json({ limit: "20mb" }));
+
+const UPLOADS_DIR = path.join(__dirname, "uploads");
+if (!fs.existsSync(UPLOADS_DIR)) {
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
+app.use(
+  "/uploads",
+  express.static(UPLOADS_DIR, {
+    setHeaders: (res) => {
+      res.setHeader("X-Content-Type-Options", "nosniff");
+    },
+  })
+);
 
 const PORT = process.env.PORT || 5005;
 const MONGO_URI = process.env.MONGO_URI;
 
-mongoose
-  .connect(MONGO_URI)
-  .then(() => console.log("MongoDB connected successfully"))
-  .catch((err) => console.error("MongoDB connection error:", err));
+const hasCloudinary = () =>
+  Boolean(
+    process.env.CLOUDINARY_CLOUD_NAME &&
+      process.env.CLOUDINARY_API_KEY &&
+      process.env.CLOUDINARY_API_SECRET
+  );
 
-// API endpoint to fetch portfolio data
+if (MONGO_URI) {
+  mongoose
+    .connect(MONGO_URI)
+    .then(() => console.log("MongoDB connected successfully"))
+    .catch((err) => console.error("MongoDB connection error:", err.message));
+} else {
+  console.warn("MONGO_URI is not set. Running in default/in-memory preview mode.");
+}
+
+if (isUsingDefaultPassword()) {
+  console.warn(
+    "ADMIN_USERNAME / ADMIN_PASSWORD not set in backend/.env. Configure them before production deployment."
+  );
+}
+
+const isDbConnected = () => mongoose.connection.readyState === 1;
+
+const stripMongoMeta = (doc) => {
+  if (!doc) return null;
+  const obj = typeof doc.toObject === "function" ? doc.toObject() : { ...doc };
+  delete obj.__v;
+  return obj;
+};
+
+const stripDangerousKeys = (input) => {
+  if (Array.isArray(input)) return input.map(stripDangerousKeys);
+  if (input && typeof input === "object") {
+    const clean = {};
+    for (const [k, v] of Object.entries(input)) {
+      if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
+      clean[k] = stripDangerousKeys(v);
+    }
+    return clean;
+  }
+  return input;
+};
+
+// Lightweight in-memory rate limiter for admin login
+const loginAttempts = new Map();
+const RATE_WINDOW_MS = 15 * 60 * 1000;
+const RATE_MAX_ATTEMPTS = 10;
+
+const checkLoginRateLimit = (ip) => {
+  const now = Date.now();
+  const entry = loginAttempts.get(ip);
+  if (!entry || now > entry.resetAt) {
+    loginAttempts.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= RATE_MAX_ATTEMPTS) return false;
+  entry.count += 1;
+  return true;
+};
+
+const clearLoginRateLimit = (ip) => loginAttempts.delete(ip);
+
+app.get("/api/health", (req, res) => {
+  res.json({
+    status: "ok",
+    dbConnected: isDbConnected(),
+    storageMode: hasCloudinary() ? "cloudinary" : "local",
+    defaultPasswordWarning: isUsingDefaultPassword(),
+  });
+});
+
+app.post("/api/auth/login", (req, res) => {
+  const ip = req.ip || req.socket?.remoteAddress || "unknown";
+  if (!checkLoginRateLimit(ip)) {
+    return res.status(429).json({
+      message: "Too many login attempts. Please wait 15 minutes and try again.",
+    });
+  }
+  const { username, password } = req.body || {};
+  if (!checkCredentials(username, password)) {
+    return res.status(401).json({ message: "Invalid username or password." });
+  }
+  clearLoginRateLimit(ip);
+  const token = signToken({ role: "admin", username: String(username || "").trim() });
+  res.json({
+    token,
+    defaultPasswordWarning: isUsingDefaultPassword(),
+  });
+});
+
+app.get("/api/auth/verify", (req, res) => {
+  const token = extractBearer(req);
+  const payload = verifyToken(token);
+  if (!payload) {
+    return res.status(401).json({ valid: false });
+  }
+  res.json({ valid: true, defaultPasswordWarning: isUsingDefaultPassword() });
+});
+
 app.get("/api/portfolio", async (req, res) => {
   try {
-    const data = await Portfolio.findOne();
-    if (!data) {
-      return res.status(404).json({ message: "Portfolio data not found" });
+    if (!isDbConnected()) {
+      return res.json({
+        ...defaultPortfolioData,
+        _meta: { source: "default", dbConnected: false },
+      });
     }
-    res.json(data);
+    let data = await Portfolio.findOne();
+    if (!data) {
+      data = await Portfolio.create(defaultPortfolioData);
+    }
+    res.json({
+      ...stripMongoMeta(data),
+      _meta: { source: "mongodb", dbConnected: true },
+    });
   } catch (error) {
     console.error("Error fetching portfolio data:", error);
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Server error while fetching portfolio." });
+  }
+});
+
+app.put("/api/portfolio", requireAdmin, async (req, res) => {
+  try {
+    const incoming = stripDangerousKeys({ ...(req.body || {}) });
+    delete incoming._id;
+    delete incoming.__v;
+    delete incoming._meta;
+    delete incoming.createdAt;
+    delete incoming.updatedAt;
+
+    if (!isDbConnected()) {
+      return res.status(503).json({
+        message: "MongoDB is not connected. Set MONGO_URI to persist changes to the database.",
+        dbConnected: false,
+      });
+    }
+
+    const existing = await Portfolio.findOne();
+    const updated = existing
+      ? await Portfolio.findByIdAndUpdate(
+          existing._id,
+          { $set: incoming },
+          { new: true, runValidators: false }
+        )
+      : await Portfolio.create(incoming);
+
+    res.json({
+      ...stripMongoMeta(updated),
+      _meta: { source: "mongodb", dbConnected: true },
+    });
+  } catch (error) {
+    console.error("Error updating portfolio data:", error);
+    res.status(500).json({ message: "Failed to save portfolio changes." });
+  }
+});
+
+const uploadToCloudinary = async (dataUrl, folder = "portfolio") => {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  const timestamp = Math.floor(Date.now() / 1000);
+  const safeFolder = String(folder || "portfolio").replace(/[^a-zA-Z0-9_/-]/g, "");
+  const signString = `folder=${safeFolder}&timestamp=${timestamp}${apiSecret}`;
+  const signature = crypto.createHash("sha1").update(signString).digest("hex");
+
+  const formData = new URLSearchParams();
+  formData.append("file", dataUrl);
+  formData.append("api_key", apiKey);
+  formData.append("timestamp", String(timestamp));
+  formData.append("folder", safeFolder);
+  formData.append("signature", signature);
+
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: formData.toString(),
+    }
+  );
+  const json = await response.json();
+  if (!response.ok || !json.secure_url) {
+    throw new Error(json.error?.message || "Cloudinary upload failed");
+  }
+  return json.secure_url;
+};
+
+const ALLOWED_IMAGE_MIMES = new Set(["jpeg", "jpg", "png", "webp", "gif"]);
+
+app.post("/api/upload", requireAdmin, async (req, res) => {
+  try {
+    const { dataUrl, filename = "image.webp", folder = "portfolio" } = req.body || {};
+    if (!dataUrl || typeof dataUrl !== "string") {
+      return res.status(400).json({ message: "Please provide a valid image file." });
+    }
+    const match = dataUrl.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
+    if (!match || !ALLOWED_IMAGE_MIMES.has(match[1].toLowerCase())) {
+      return res.status(400).json({
+        message: "Only JPEG, PNG, WebP, or GIF images are allowed.",
+      });
+    }
+
+    if (hasCloudinary()) {
+      const secureUrl = await uploadToCloudinary(dataUrl, folder);
+      return res.json({ url: secureUrl, storage: "cloudinary" });
+    }
+
+    const ext = match[1].toLowerCase() === "jpeg" ? "jpg" : match[1].toLowerCase();
+    const baseName =
+      path
+        .basename(filename, path.extname(filename))
+        .replace(/[^a-zA-Z0-9_-]/g, "-")
+        .slice(0, 40) || "upload";
+    const safeName = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}-${baseName}.${ext}`;
+    const targetPath = path.join(UPLOADS_DIR, safeName);
+
+    fs.writeFileSync(targetPath, Buffer.from(match[2], "base64"));
+    const hostUrl = `${req.protocol}://${req.get("host")}/uploads/${safeName}`;
+
+    return res.json({
+      url: hostUrl,
+      relativePath: `/uploads/${safeName}`,
+      storage: "local",
+    });
+  } catch (error) {
+    console.error("Error uploading image:", error);
+    res.status(500).json({ message: error.message || "Failed to upload image." });
+  }
+});
+
+// Resume PDF upload (stored in MongoDB ResumeAsset so it works locally and on serverless)
+const MAX_RESUME_BYTES = 10 * 1024 * 1024;
+
+app.post("/api/upload-resume", requireAdmin, async (req, res) => {
+  try {
+    const { dataUrl, filename = "Anmol_Patil_Resume.pdf" } = req.body || {};
+    if (!dataUrl || typeof dataUrl !== "string") {
+      return res.status(400).json({ message: "Please provide a valid PDF file." });
+    }
+    const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
+    if (!match) {
+      return res.status(400).json({ message: "Only PDF resume files are allowed." });
+    }
+    const buffer = Buffer.from(match[1], "base64");
+    if (buffer.length === 0 || buffer.length > MAX_RESUME_BYTES) {
+      return res.status(400).json({ message: "Resume PDF must be under 10 MB." });
+    }
+    // Check PDF magic bytes (%PDF-)
+    if (buffer.slice(0, 5).toString("ascii") !== "%PDF-") {
+      return res.status(400).json({ message: "Uploaded file is not a valid PDF." });
+    }
+
+    const safeName =
+      path
+        .basename(filename, path.extname(filename))
+        .replace(/[^a-zA-Z0-9_-]/g, "_")
+        .slice(0, 60) + ".pdf";
+
+    if (!isDbConnected()) {
+      return res.status(503).json({
+        message: "Database not connected. Connect MONGO_URI to store your resume PDF.",
+      });
+    }
+
+    await ResumeAsset.findOneAndUpdate(
+      { key: "primary" },
+      {
+        $set: {
+          key: "primary",
+          filename: safeName,
+          contentType: "application/pdf",
+          data: buffer,
+          size: buffer.length,
+        },
+      },
+      { upsert: true, new: true }
+    );
+
+    const version = Date.now();
+    const resumeUrl = `${req.protocol}://${req.get("host")}/api/resume?v=${version}`;
+
+    // Also update contact.resume on the Portfolio document right away
+    await Portfolio.updateOne({}, { $set: { "contact.resume": resumeUrl } });
+
+    return res.json({
+      url: resumeUrl,
+      filename: safeName,
+      size: buffer.length,
+    });
+  } catch (error) {
+    console.error("Error uploading resume:", error);
+    return res.status(500).json({ message: "Failed to upload resume PDF." });
+  }
+});
+
+app.get("/api/resume", async (req, res) => {
+  try {
+    if (!isDbConnected()) {
+      return res.status(404).send("Resume not available.");
+    }
+    const asset = await ResumeAsset.findOne({ key: "primary" });
+    if (!asset || !asset.data) {
+      return res.status(404).send("No uploaded resume found.");
+    }
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename="${asset.filename || "Resume.pdf"}"`);
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    return res.send(asset.data);
+  } catch (error) {
+    console.error("Error serving resume:", error);
+    return res.status(500).send("Failed to load resume.");
   }
 });
 

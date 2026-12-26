@@ -7,4 +7,10 @@ services:
     startCommand: node server.js
     envVars:
       - key: MONGO_URI
-        value: mongodb+srv://patilanmolkop_db_user:L3FCoQ8vMQHI3XVW@cluster0.b0nkq00.mongodb.net/?appName=Cluster0
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_TOKEN_SECRET
+        sync: false
