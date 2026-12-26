@@ -653,7 +653,17 @@ export default function Admin() {
                   <div className="admin-card-title">Backup, Restore & Storage</div>
                 </div>
                 <p style={{ fontSize: "0.88rem", color: "var(--text-2)", marginBottom: 14 }}>
-                  Image storage mode: <strong>{health.storageMode === "cloudinary" ? "Cloudinary CDN" : health.storageMode === "local" ? "Local Server (/uploads)" : "Inline Compressed Data URL (DB-ready)"}</strong>.
+                  Image storage mode:{" "}
+                  <strong>
+                    {health.storageMode === "cloudinary"
+                      ? "Cloudinary CDN"
+                      : health.storageMode === "mongodb"
+                        ? "MongoDB Persistent Storage (/api/images)"
+                        : health.storageMode === "local"
+                          ? "Local Server (/uploads)"
+                          : "Inline Compressed Data URL (DB-ready)"}
+                  </strong>
+                  .
                 </p>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
                   <button type="button" className="admin-btn" onClick={handleExport}>

@@ -7,6 +7,7 @@ const fs = require("fs");
 const crypto = require("crypto");
 const Portfolio = require("./models/Portfolio");
 const ResumeAsset = require("./models/ResumeAsset");
+const ImageAsset = require("./models/ImageAsset");
 const ActivityLog = require("./models/ActivityLog");
 const defaultPortfolioData = require("./models/defaultPortfolioData");
 const {
@@ -63,12 +64,7 @@ const hasCloudinary = () =>
       process.env.CLOUDINARY_API_SECRET
   );
 
-if (MONGO_URI) {
-  mongoose
-    .connect(MONGO_URI)
-    .then(() => console.log("MongoDB connected successfully"))
-    .catch((err) => console.error("MongoDB connection error:", err.message));
-} else {
+if (!MONGO_URI) {
   console.warn("MONGO_URI is not set. Running in default/in-memory preview mode.");
 }
 
@@ -147,7 +143,7 @@ app.get("/api/health", (req, res) => {
   res.json({
     status: "ok",
     dbConnected: isDbConnected(),
-    storageMode: hasCloudinary() ? "cloudinary" : "local",
+    storageMode: hasCloudinary() ? "cloudinary" : isDbConnected() ? "mongodb" : "local",
     defaultPasswordWarning: isUsingDefaultPassword(),
   });
 });
@@ -187,13 +183,20 @@ app.get("/api/auth/verify", (req, res) => {
 
 app.get("/api/portfolio", async (req, res) => {
   try {
-    res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
     if (!isDbConnected()) {
+      res.setHeader("Cache-Control", "no-store");
+      if (MONGO_URI) {
+        return res.status(503).json({
+          message: "Server is connecting to MongoDB. Please retry in a moment.",
+          _meta: { source: "unavailable", dbConnected: false },
+        });
+      }
       return res.json({
         ...defaultPortfolioData,
         _meta: { source: "default", dbConnected: false },
       });
     }
+    res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
     let data = await Portfolio.findOne();
     if (!data) {
       data = await Portfolio.create(defaultPortfolioData);
@@ -299,6 +302,7 @@ const uploadToCloudinary = async (dataUrl, folder = "portfolio") => {
 };
 
 const ALLOWED_IMAGE_MIMES = new Set(["webp"]);
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 app.post("/api/upload", requireAdmin, async (req, res) => {
   try {
@@ -311,6 +315,11 @@ app.post("/api/upload", requireAdmin, async (req, res) => {
       return res.status(400).json({
         message: "Only WebP images are accepted by the server.",
       });
+    }
+
+    const buffer = Buffer.from(match[2], "base64");
+    if (buffer.length === 0 || buffer.length > MAX_IMAGE_BYTES) {
+      return res.status(400).json({ message: "Image must be under 5 MB." });
     }
 
     if (hasCloudinary()) {
@@ -328,10 +337,37 @@ app.post("/api/upload", requireAdmin, async (req, res) => {
         .basename(filename, path.extname(filename))
         .replace(/[^a-zA-Z0-9_-]/g, "-")
         .slice(0, 40) || "upload";
+
+    if (isDbConnected()) {
+      const asset = await ImageAsset.create({
+        filename: `${baseName}.webp`,
+        contentType: "image/webp",
+        data: buffer,
+        size: buffer.length,
+        folder: String(folder || "portfolio").slice(0, 60),
+      });
+      const host = req.get("host") || "";
+      const isLocalHost = /^localhost(:\d+)?$|^127\.0\.0\.1(:\d+)?$/i.test(host);
+      const imageUrl = isLocalHost
+        ? `${req.protocol}://${host}/api/images/${asset._id}`
+        : `/api/images/${asset._id}`;
+      await writeActivityLog({
+        action: "IMAGE_UPLOAD",
+        summary: `Uploaded WebP image (${folder})`,
+        details: `MongoDB ImageAsset: ${asset._id}`,
+      });
+      return res.json({
+        url: imageUrl,
+        relativePath: `/api/images/${asset._id}`,
+        id: String(asset._id),
+        storage: "mongodb",
+      });
+    }
+
     const safeName = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}-${baseName}.webp`;
     const targetPath = path.join(UPLOADS_DIR, safeName);
 
-    fs.writeFileSync(targetPath, Buffer.from(match[2], "base64"));
+    fs.writeFileSync(targetPath, buffer);
     const hostUrl = `${req.protocol}://${req.get("host")}/uploads/${safeName}`;
     await writeActivityLog({
       action: "IMAGE_UPLOAD",
@@ -347,6 +383,31 @@ app.post("/api/upload", requireAdmin, async (req, res) => {
   } catch (error) {
     console.error("Error uploading image:", error);
     res.status(500).json({ message: error.message || "Failed to upload image." });
+  }
+});
+
+app.get("/api/images/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(404).send("Image not found.");
+    }
+    if (!isDbConnected()) {
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(503).send("Database unavailable.");
+    }
+    const asset = await ImageAsset.findById(id);
+    if (!asset || !asset.data) {
+      return res.status(404).send("Image not found.");
+    }
+    res.setHeader("Content-Type", asset.contentType || "image/webp");
+    res.setHeader("Content-Length", asset.data.length);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    return res.send(asset.data);
+  } catch (error) {
+    console.error("Error serving image:", error);
+    return res.status(500).send("Failed to load image.");
   }
 });
 
@@ -454,6 +515,19 @@ app.get("/api/resume", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+async function startServer() {
+  if (MONGO_URI) {
+    try {
+      await mongoose.connect(MONGO_URI);
+      console.log("MongoDB connected successfully");
+    } catch (err) {
+      console.error("MongoDB connection error:", err.message);
+      process.exit(1);
+    }
+  }
+  app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+  });
+}
+
+startServer();

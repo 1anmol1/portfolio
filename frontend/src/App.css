@@ -290,6 +290,59 @@ h1, h2, h3, h4 {
   .skeleton-stats { grid-template-columns: repeat(2, 1fr); }
 }
 
+.skeleton-status-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 14px;
+  margin-bottom: 24px;
+}
+
+.skeleton-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent, #2563eb);
+  animation: skPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes skPulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+.skeleton-error-card {
+  max-width: 460px;
+  margin: 18vh auto 0;
+  padding: 28px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.skeleton-error-card h2 {
+  font-size: 1.25rem;
+  margin: 0;
+  color: var(--text-1);
+}
+
+.skeleton-error-card p {
+  font-size: 0.9rem;
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
 .scroll-progress-bar {
   position: fixed;
   top: 0;

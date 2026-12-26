@@ -105,6 +105,78 @@ export async function fetchPortfolio() {
   }
 }
 
+export async function waitForPortfolio({
+  requireLiveServer = process.env.NODE_ENV === "production",
+  onAttempt,
+  signal,
+  maxAttempts = 20,
+  retryDelayMs = 3000,
+  timeoutMs = 15000,
+} = {}) {
+  const sleep = (ms) =>
+    new Promise((resolve) => {
+      const id = setTimeout(resolve, ms);
+      if (signal) {
+        signal.addEventListener(
+          "abort",
+          () => {
+            clearTimeout(id);
+            resolve();
+          },
+          { once: true }
+        );
+      }
+    });
+
+  let lastError = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    if (signal?.aborted) {
+      throw new Error("ABORTED");
+    }
+    if (onAttempt) onAttempt(attempt);
+
+    const controller = new AbortController();
+    const abortParent = () => controller.abort();
+    if (signal) signal.addEventListener("abort", abortParent, { once: true });
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const res = await fetch(`${getApiBase()}/api/portfolio`, {
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        lastError = new Error(`Server returned HTTP ${res.status}`);
+      } else {
+        const json = await res.json();
+        const dbConnected = Boolean(json?._meta?.dbConnected);
+        const source = json?._meta?.source || (dbConnected ? "mongodb" : "default");
+        if (!requireLiveServer || dbConnected || source === "mongodb") {
+          return {
+            data: normalizePortfolioData(json),
+            meta: { source, dbConnected },
+          };
+        }
+        lastError = new Error("Waiting for database connection.");
+      }
+    } catch (err) {
+      if (signal?.aborted) {
+        throw new Error("ABORTED");
+      }
+      lastError = err;
+    } finally {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener("abort", abortParent);
+    }
+
+    if (attempt < maxAttempts) {
+      await sleep(retryDelayMs);
+    }
+  }
+
+  throw lastError || new Error("Unable to reach server.");
+}
+
 export async function loginAdmin(username, password) {
   const res = await fetch(`${getApiBase()}/api/auth/login`, {
     method: "POST",
@@ -322,8 +394,9 @@ export async function uploadImage(file, folder = "portfolio", token = "") {
       .replace(/[^a-zA-Z0-9_-]/g, "-")
       .slice(0, 48) + ".webp";
 
+  let res;
   try {
-    const res = await fetch(`${getApiBase()}/api/upload`, {
+    res = await fetch(`${getApiBase()}/api/upload`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -335,17 +408,6 @@ export async function uploadImage(file, folder = "portfolio", token = "") {
         folder,
       }),
     });
-    if (!res.ok) {
-      throw new Error("Server upload unavailable");
-    }
-    const json = await res.json();
-    return {
-      url: json.url || dataUrl,
-      storage: json.storage || "inline",
-      format: "webp",
-      originalBytes,
-      compressedBytes,
-    };
   } catch {
     return {
       url: dataUrl,
@@ -355,4 +417,19 @@ export async function uploadImage(file, folder = "portfolio", token = "") {
       compressedBytes,
     };
   }
+
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401) {
+      throw new Error("Admin session expired. Please sign in again and re-upload.");
+    }
+    throw new Error(json.message || `Image upload failed (HTTP ${res.status}).`);
+  }
+  return {
+    url: json.url || dataUrl,
+    storage: json.storage || "inline",
+    format: "webp",
+    originalBytes,
+    compressedBytes,
+  };
 }
