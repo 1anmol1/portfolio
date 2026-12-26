@@ -2022,6 +2022,7 @@ body.lightbox-open .nav-wrapper,
 body.lightbox-open .mobile-bottom-nav,
 body.lightbox-open .floating-theme-toggle,
 body.lightbox-open .scroll-progress {
+  display: none !important;
   opacity: 0 !important;
   pointer-events: none !important;
   visibility: hidden !important;

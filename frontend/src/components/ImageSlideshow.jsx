@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Expand, X, Images } from "lucide-react";
 
@@ -217,74 +218,78 @@ export function ImageSlideshow({
         </div>
       )}
 
-      <AnimatePresence>
-        {lightboxOpen && (
-          <motion.div
-            className="lightbox-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setLightboxOpen(false)}
-          >
-            <motion.div
-              className="lightbox-content"
-              initial={{ scale: 0.94, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              transition={{ duration: 0.25 }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                type="button"
-                className="lightbox-close"
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {lightboxOpen && (
+              <motion.div
+                className="lightbox-backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
                 onClick={() => setLightboxOpen(false)}
-                aria-label="Close lightbox"
               >
-                <X size={20} />
-              </button>
-
-              <img src={current.url} alt={current.title || title} className="lightbox-img" />
-
-              {count > 1 && (
-                <>
+                <motion.div
+                  className="lightbox-content"
+                  initial={{ scale: 0.94, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.95, opacity: 0 }}
+                  transition={{ duration: 0.25 }}
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <button
                     type="button"
-                    className="lightbox-nav lightbox-prev"
-                    onClick={prev}
-                    aria-label="Previous image"
+                    className="lightbox-close"
+                    onClick={() => setLightboxOpen(false)}
+                    aria-label="Close lightbox"
                   >
-                    <ChevronLeft size={24} />
+                    <X size={20} />
                   </button>
-                  <button
-                    type="button"
-                    className="lightbox-nav lightbox-next"
-                    onClick={next}
-                    aria-label="Next image"
-                  >
-                    <ChevronRight size={24} />
-                  </button>
-                </>
-              )}
 
-              <div className="lightbox-meta" style={{ flexDirection: "column", alignItems: "center", textAlign: "center", gap: 4 }}>
-                <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                  <strong>{current.title || title}</strong>
+                  <img src={current.url} alt={current.title || title} className="lightbox-img" />
+
                   {count > 1 && (
-                    <span className="lightbox-count">
-                      {safeIndex + 1} / {count}
-                    </span>
+                    <>
+                      <button
+                        type="button"
+                        className="lightbox-nav lightbox-prev"
+                        onClick={prev}
+                        aria-label="Previous image"
+                      >
+                        <ChevronLeft size={24} />
+                      </button>
+                      <button
+                        type="button"
+                        className="lightbox-nav lightbox-next"
+                        onClick={next}
+                        aria-label="Next image"
+                      >
+                        <ChevronRight size={24} />
+                      </button>
+                    </>
                   )}
-                </div>
-                {current.description && (
-                  <span style={{ fontSize: "0.84rem", color: "rgba(255,255,255,0.78)", maxWidth: 640 }}>
-                    {current.description}
-                  </span>
-                )}
-              </div>
-            </motion.div>
-          </motion.div>
+
+                  <div className="lightbox-meta" style={{ flexDirection: "column", alignItems: "center", textAlign: "center", gap: 4 }}>
+                    <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+                      <strong>{current.title || title}</strong>
+                      {count > 1 && (
+                        <span className="lightbox-count">
+                          {safeIndex + 1} / {count}
+                        </span>
+                      )}
+                    </div>
+                    {current.description && (
+                      <span style={{ fontSize: "0.84rem", color: "rgba(255,255,255,0.78)", maxWidth: 640 }}>
+                        {current.description}
+                      </span>
+                    )}
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </>
   );
 }
