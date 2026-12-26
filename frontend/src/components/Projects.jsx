@@ -44,7 +44,7 @@ function ProjectCard({ project, isFeatured, index, portfolioData }) {
           fallbackSubtitle={project.subtitle}
           accentColor={accent}
           aspectRatio="16/10"
-          autoPlay={true}
+          autoPlay={false}
           allowLightbox={false}
           showCounter={false}
           compact={true}
