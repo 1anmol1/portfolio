@@ -23,20 +23,17 @@ function collectAboutSlides(portfolioData) {
   };
 
   const aboutMeta = portfolioData.sectionPhotos?.about || {};
-  if (aboutMeta.visible === false && Array.isArray(aboutMeta.images) && aboutMeta.images.length > 0 && aboutMeta.includePortfolioPhotos === false) {
+  if (aboutMeta.visible === false) {
     return [];
   }
 
-  if (aboutMeta.visible !== false) {
-    if (Array.isArray(aboutMeta.images) && aboutMeta.images.length > 0) {
-      aboutMeta.images.forEach((img) => push(img, portfolioData.name));
-    } else if (aboutMeta.url) {
-      push(aboutMeta, portfolioData.name);
-    }
+  if (Array.isArray(aboutMeta.images) && aboutMeta.images.length > 0) {
+    aboutMeta.images.forEach((img) => push(img, portfolioData.name));
+  } else if (aboutMeta.url) {
+    push(aboutMeta, portfolioData.name);
   }
 
-  const shouldIncludePortfolio = aboutMeta.includePortfolioPhotos !== false;
-  if (shouldIncludePortfolio) {
+  if (aboutMeta.includePortfolioPhotos === true) {
     (portfolioData.achievements || [])
       .filter((a) => a.visible !== false)
       .forEach((a) => (a.images || []).forEach((img) => push(img, a.title)));
@@ -69,7 +66,12 @@ export function AboutSection({ meta }) {
   const showTitleUnderline = portfolioData.enableTitleUnderlines !== false;
   const allowUnderlines = portfolioData.enableUnderlines !== false;
   const slides = useMemo(() => collectAboutSlides(portfolioData), [portfolioData]);
-  const marqueeDuration = Math.max(24, slides.length * 4.5);
+  const repeatCount = slides.length > 0 ? Math.max(1, Math.ceil(6 / slides.length)) : 1;
+  const reelHalf = useMemo(
+    () => Array.from({ length: repeatCount }).flatMap(() => slides),
+    [slides, repeatCount]
+  );
+  const marqueeDuration = Math.max(20, reelHalf.length * 4.2);
 
   return (
     <section id="about" className="section about-section">
@@ -93,18 +95,18 @@ export function AboutSection({ meta }) {
         </div>
       </div>
 
-      {slides.length > 0 && (
+      {reelHalf.length > 0 && (
         <div className="about-marquee-bleed" aria-label="Portfolio gallery reel">
           <div
             className="about-marquee-track"
             style={{ animationDuration: `${marqueeDuration}s` }}
           >
-            {slides.map((slide, idx) => (
+            {reelHalf.map((slide, idx) => (
               <div className="about-marquee-item" key={`a-${idx}-${slide.url.slice(-16)}`}>
                 <img src={slide.url} alt={slide.alt} loading="lazy" decoding="async" />
               </div>
             ))}
-            {slides.map((slide, idx) => (
+            {reelHalf.map((slide, idx) => (
               <div
                 className="about-marquee-item"
                 key={`b-${idx}-${slide.url.slice(-16)}`}

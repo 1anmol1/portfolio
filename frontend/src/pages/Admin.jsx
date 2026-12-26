@@ -896,7 +896,7 @@ export default function Admin() {
                       <label className="admin-checkbox-row">
                         <input
                           type="checkbox"
-                          checked={aboutPhoto.includePortfolioPhotos !== false}
+                          checked={aboutPhoto.includePortfolioPhotos === true}
                           onChange={(e) =>
                             updateDraft({
                               sectionPhotos: {
@@ -906,7 +906,7 @@ export default function Admin() {
                             })
                           }
                         />
-                        Also auto-include project, achievement, experience & education photos in the sliding reel
+                        Optionally also auto-include project, achievement, experience & education photos
                       </label>
 
                       <AdminMediaUploader

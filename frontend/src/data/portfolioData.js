@@ -849,7 +849,7 @@ export function normalizePortfolioData(raw) {
         ? raw.sectionPhotos.about
         : {}),
       images: normalizeGallery(raw.sectionPhotos?.about?.images),
-      includePortfolioPhotos: raw.sectionPhotos?.about?.includePortfolioPhotos !== false,
+      includePortfolioPhotos: raw.sectionPhotos?.about?.includePortfolioPhotos === true,
     },
   };
 
