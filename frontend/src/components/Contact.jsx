@@ -117,21 +117,6 @@ function Contact({ meta }) {
           </motion.p>
         )}
 
-        {email && (
-          <motion.a
-            href={`mailto:${email}`}
-            className="contact-email-link"
-            onClick={(e) => handleSmartContactClick(e, "big-email", "email", email)}
-            title={isMobileDevice() ? "Open email app" : "Click to copy email"}
-            initial={{ opacity: 0, y: 14 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: "some" }}
-            transition={{ delay: 0.12 }}
-          >
-            <span>{email}</span>
-          </motion.a>
-        )}
-
         <motion.div
           className="contact-direct-pills"
           initial={{ opacity: 0, y: 12 }}
