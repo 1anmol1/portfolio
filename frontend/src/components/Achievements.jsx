@@ -1,7 +1,7 @@
 import React, { useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowUpRight, Images } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { PortfolioContext } from "../App";
 import { saveHomeScroll } from "../utils/visited";
 import { SectionTitle, renderRichText } from "./RichText";
@@ -66,6 +66,7 @@ export default function Achievements({ meta }) {
                     accentColor={accent}
                     aspectRatio="16/9"
                     compact={true}
+                    showCounter={false}
                     allowLightbox={false}
                   />
                 </div>
@@ -94,14 +95,6 @@ export default function Achievements({ meta }) {
                         </span>
                       )}
                       {ach.date && <time className="duration-text">{ach.date}</time>}
-                    </div>
-                  )}
-
-                  {imgs.length > 0 && (
-                    <div className="achievement-card-foot">
-                      <span className="entity-media-hint">
-                        <Images size={12} /> {imgs.length} photo{imgs.length > 1 ? "s" : ""}
-                      </span>
                     </div>
                   )}
                 </div>

@@ -1,7 +1,7 @@
 import React, { useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowUpRight, Images } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { PortfolioContext } from "../App";
 import { saveHomeScroll } from "../utils/visited";
 import { SectionTitle, renderRichText } from "./RichText";
@@ -67,6 +67,7 @@ export default function CustomSection({ section, isAlt = false }) {
                         accentColor={accent}
                         aspectRatio={layout === "gallery" ? "4/3" : "16/9"}
                         compact={true}
+                        showCounter={false}
                         allowLightbox={layout === "gallery"}
                       />
                     </div>
@@ -95,13 +96,6 @@ export default function CustomSection({ section, isAlt = false }) {
                         {item.tags.slice(0, 4).map((t, k) => (
                           <span className="tag-plain" key={k}>{t}</span>
                         ))}
-                      </div>
-                    )}
-                    {(item.images || []).length > 1 && (
-                      <div className="achievement-card-foot">
-                        <span className="entity-media-hint">
-                          <Images size={12} /> {item.images.length} photos
-                        </span>
                       </div>
                     )}
                   </div>

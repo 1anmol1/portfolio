@@ -12,6 +12,7 @@ export function ImageSlideshow({
   showThumbnails = false,
   allowLightbox = true,
   compact = false,
+  showCounter = true,
   fallbackSubtitle = "",
   fallbackIcon = null,
 }) {
@@ -130,7 +131,7 @@ export function ImageSlideshow({
 
         <div className="slideshow-gradient" />
 
-        {count > 1 && (
+        {showCounter && count > 1 && (
           <div className="slideshow-counter">
             <Images size={12} />
             {safeIndex + 1} / {count}

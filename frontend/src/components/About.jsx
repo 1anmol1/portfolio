@@ -1,7 +1,7 @@
 import React, { useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowUpRight, MapPin, Images } from "lucide-react";
+import { ArrowUpRight, MapPin } from "lucide-react";
 import { PortfolioContext } from "../App";
 import { saveHomeScroll } from "../utils/visited";
 import { SectionTitle, collectSkillTerms, formatScore, renderRichText } from "./RichText";
@@ -89,11 +89,6 @@ export function EducationSection({ meta }) {
                 {cover && (
                   <div className="entity-card-cover">
                     <img src={cover} alt={edu.school} loading="lazy" />
-                    {edu.images.length > 1 && (
-                      <span className="entity-photo-count">
-                        <Images size={11} /> {edu.images.length}
-                      </span>
-                    )}
                   </div>
                 )}
 
@@ -128,12 +123,6 @@ export function EducationSection({ meta }) {
                     <p className="entity-desc">
                       {renderRichText(edu.description, { allowUnderlines })}
                     </p>
-                  )}
-
-                  {edu.images?.length > 0 && !cover && (
-                    <span className="entity-media-hint">
-                      <Images size={12} /> {edu.images.length} photo{edu.images.length > 1 ? "s" : ""}
-                    </span>
                   )}
                 </div>
               </motion.button>
@@ -237,11 +226,6 @@ export function ExperienceSection({ meta }) {
                 {cover && (
                   <div className="experience-card-thumb">
                     <img src={cover} alt={exp.company} loading="lazy" />
-                    {exp.images.length > 1 && (
-                      <span className="entity-photo-count">
-                        <Images size={11} /> {exp.images.length}
-                      </span>
-                    )}
                   </div>
                 )}
               </motion.button>

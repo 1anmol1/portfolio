@@ -46,6 +46,7 @@ function ProjectCard({ project, isFeatured, index, portfolioData }) {
           aspectRatio="16/10"
           autoPlay={true}
           allowLightbox={false}
+          showCounter={false}
           compact={true}
           fallbackIcon={null}
         />
