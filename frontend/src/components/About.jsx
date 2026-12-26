@@ -55,15 +55,13 @@ export function AboutSection({ meta }) {
   const { portfolioData } = useContext(PortfolioContext);
   const showTitleUnderline = portfolioData.enableTitleUnderlines !== false;
   const allowUnderlines = portfolioData.enableUnderlines !== false;
-  const aboutPhoto = portfolioData.sectionPhotos?.about;
-  const hasAboutPhoto = Boolean(aboutPhoto?.visible && aboutPhoto?.url);
   const slides = useMemo(() => collectAboutSlides(portfolioData), [portfolioData]);
   const marqueeDuration = Math.max(24, slides.length * 4.5);
 
   return (
     <section id="about" className="section about-section">
       <div className="container">
-        <div className={`about-hero-row ${hasAboutPhoto ? "has-photo" : "no-photo"}`}>
+        <div className="about-hero-row no-photo">
           <div className="about-copy">
             <SectionTitle
               text={meta?.headline || portfolioData.name}
@@ -79,10 +77,6 @@ export function AboutSection({ meta }) {
               {renderRichText(portfolioData.about, { allowUnderlines })}
             </motion.p>
           </div>
-
-          {hasAboutPhoto && (
-            <SectionPhoto photo={aboutPhoto} fallbackAlt={portfolioData.name} variant="card" />
-          )}
         </div>
       </div>
 

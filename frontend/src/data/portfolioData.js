@@ -818,6 +818,28 @@ export function normalizePortfolioData(raw) {
   merged.sectionPhotos = {
     ...base.sectionPhotos,
     ...(raw.sectionPhotos && typeof raw.sectionPhotos === "object" ? raw.sectionPhotos : {}),
+    hero: {
+      ...base.sectionPhotos.hero,
+      ...(raw.sectionPhotos?.hero && typeof raw.sectionPhotos.hero === "object"
+        ? raw.sectionPhotos.hero
+        : {}),
+      images: Array.isArray(raw.sectionPhotos?.hero?.images)
+        ? raw.sectionPhotos.hero.images
+            .map((img) =>
+              typeof img === "string"
+                ? { url: img, title: "", description: "", caption: "" }
+                : img && img.url
+                ? {
+                    url: img.url,
+                    title: img.title || img.caption || "",
+                    description: img.description || "",
+                    caption: img.caption || img.title || "",
+                  }
+                : null
+            )
+            .filter(Boolean)
+        : [],
+    },
   };
 
   // Normalize stats (legacy object -> array)

@@ -438,6 +438,11 @@ export default function Admin() {
     push("/Photograph.jpg", "Default Portrait");
     Object.entries(draft.sectionPhotos || {}).forEach(([secKey, photo]) => {
       if (photo?.url) push(photo.url, photo.caption || `${secKey} photo`);
+      if (Array.isArray(photo?.images)) {
+        photo.images.forEach((img, idx) =>
+          push(img?.url, img?.title || img?.caption || `${secKey} photo #${idx + 1}`)
+        );
+      }
     });
     (draft.projects || []).forEach((p) => {
       if (p.image) push(p.image, p.name);
@@ -761,27 +766,104 @@ export default function Admin() {
               </div>
 
               <div className="admin-card">
-                <div className="admin-card-title" style={{ marginBottom: 14 }}>Hero & About Photos</div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <SinglePhotoEditor
-                    sectionLabel="Hero"
-                    photo={draft.sectionPhotos?.hero || {}}
-                    token={token}
-                    existingPhotos={existingPhotos}
-                    onChange={(photo) =>
-                      updateDraft({ sectionPhotos: { ...(draft.sectionPhotos || {}), hero: photo } })
-                    }
-                  />
-                  <SinglePhotoEditor
-                    sectionLabel="About"
-                    photo={draft.sectionPhotos?.about || {}}
-                    token={token}
-                    existingPhotos={existingPhotos}
-                    onChange={(photo) =>
-                      updateDraft({ sectionPhotos: { ...(draft.sectionPhotos || {}), about: photo } })
-                    }
-                  />
-                </div>
+                <div className="admin-card-title" style={{ marginBottom: 14 }}>Hero Photos (Auto-Rotating Slideshow)</div>
+                {(() => {
+                  const heroPhoto = draft.sectionPhotos?.hero || {};
+                  const heroGallery =
+                    Array.isArray(heroPhoto.images) && heroPhoto.images.length > 0
+                      ? heroPhoto.images
+                      : heroPhoto.url
+                      ? [{ url: heroPhoto.url, title: heroPhoto.caption || "", description: "", caption: heroPhoto.caption || "" }]
+                      : [];
+                  const updateHeroGallery = (nextImages) => {
+                    updateDraft({
+                      sectionPhotos: {
+                        ...(draft.sectionPhotos || {}),
+                        hero: {
+                          ...heroPhoto,
+                          images: nextImages,
+                          url: nextImages[0]?.url || "",
+                          visible: nextImages.length > 0 ? heroPhoto.visible !== false : false,
+                        },
+                      },
+                    });
+                  };
+                  return (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                      <label className="admin-checkbox-row">
+                        <input
+                          type="checkbox"
+                          checked={heroPhoto.visible !== false}
+                          onChange={(e) =>
+                            updateDraft({
+                              sectionPhotos: {
+                                ...(draft.sectionPhotos || {}),
+                                hero: { ...heroPhoto, visible: e.target.checked },
+                              },
+                            })
+                          }
+                        />
+                        Show Hero photo slideshow
+                      </label>
+
+                      <AdminMediaUploader
+                        images={heroGallery}
+                        onChange={updateHeroGallery}
+                        folder="hero"
+                        token={token}
+                        multiple={true}
+                        label="Hero Photos (Changes automatically every 4s, no border)"
+                      />
+
+                      {existingPhotos.length > 0 && (
+                        <div>
+                          <div style={{ fontSize: "0.76rem", color: "var(--text-3)", marginBottom: 6 }}>
+                            Click any existing photo to add it to the Hero rotation:
+                          </div>
+                          <div className="existing-photo-grid">
+                            {existingPhotos.map((p) => {
+                              const alreadyAdded = heroGallery.some((g) => g.url === p.url);
+                              return (
+                                <button
+                                  type="button"
+                                  key={p.url}
+                                  className={`existing-photo-option ${alreadyAdded ? "is-selected" : ""}`}
+                                  onClick={() => {
+                                    if (alreadyAdded) return;
+                                    updateHeroGallery([
+                                      ...heroGallery,
+                                      { url: p.url, title: p.label, description: "", caption: p.label },
+                                    ]);
+                                  }}
+                                  title={alreadyAdded ? "Already in Hero rotation" : `Add ${p.label}`}
+                                >
+                                  <img src={p.url} alt={p.label} />
+                                  <span>{alreadyAdded ? "Added" : p.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div className="admin-card">
+                <div className="admin-card-title" style={{ marginBottom: 10 }}>About Reel Photo (Optional)</div>
+                <p style={{ fontSize: "0.78rem", color: "var(--text-3)", marginBottom: 12 }}>
+                  Static About image is removed from the page. Any photo added here is included inside the sliding About reel.
+                </p>
+                <SinglePhotoEditor
+                  sectionLabel="About Reel"
+                  photo={draft.sectionPhotos?.about || {}}
+                  token={token}
+                  existingPhotos={existingPhotos}
+                  onChange={(photo) =>
+                    updateDraft({ sectionPhotos: { ...(draft.sectionPhotos || {}), about: photo } })
+                  }
+                />
               </div>
             </div>
           )}

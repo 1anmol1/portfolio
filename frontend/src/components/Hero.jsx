@@ -10,7 +10,42 @@ import { getResumeDownloadUrl, getResumeFilename } from "../utils/resume";
 function Hero() {
   const { portfolioData } = useContext(PortfolioContext);
   const heroPhoto = portfolioData.sectionPhotos?.hero;
-  const hasPhoto = Boolean(heroPhoto?.visible && heroPhoto?.url);
+  const heroImages = useMemo(() => {
+    const list = [];
+    if (Array.isArray(heroPhoto?.images)) {
+      heroPhoto.images.forEach((img) => {
+        const url = typeof img === "string" ? img.trim() : String(img?.url || "").trim();
+        if (!url) return;
+        const alt =
+          (typeof img === "object" && (img.title || img.caption || img.alt)) ||
+          heroPhoto?.alt ||
+          portfolioData.name;
+        list.push({ url, alt });
+      });
+    }
+    if (list.length === 0 && heroPhoto?.url) {
+      list.push({ url: heroPhoto.url, alt: heroPhoto.alt || portfolioData.name });
+    }
+    return list;
+  }, [heroPhoto, portfolioData.name]);
+
+  const hasPhoto = heroPhoto?.visible !== false && heroImages.length > 0;
+  const [heroImgIdx, setHeroImgIdx] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
+
+  useEffect(() => {
+    setHeroImgIdx(0);
+  }, [heroImages.length]);
+
+  useEffect(() => {
+    if (heroImages.length <= 1 || heroPaused) return undefined;
+    const timer = setInterval(() => {
+      setHeroImgIdx((prev) => (prev + 1) % heroImages.length);
+    }, 4200);
+    return () => clearInterval(timer);
+  }, [heroImages.length, heroPaused]);
+
+  const activeHeroImage = heroImages[heroImgIdx % Math.max(1, heroImages.length)];
   const allowUnderlines = portfolioData.enableUnderlines !== false;
   const visibleStats = (portfolioData.stats || []).filter((s) => s.visible !== false);
 
@@ -192,22 +227,31 @@ function Hero() {
           )}
         </div>
 
-        {hasPhoto && (
+        {hasPhoto && activeHeroImage && (
           <motion.div
             className="hero-visual"
             initial={{ opacity: 0, scale: 0.96, y: 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ duration: 0.65, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
+            onMouseEnter={() => setHeroPaused(true)}
+            onMouseLeave={() => setHeroPaused(false)}
           >
             <div className="hero-photo-card">
-              <img
-                src={heroPhoto.url}
-                alt={heroPhoto.alt || portfolioData.name}
-                className="hero-photo-img"
-                loading="eager"
-                fetchPriority="high"
-                decoding="async"
-              />
+              <AnimatePresence mode="wait">
+                <motion.img
+                  key={activeHeroImage.url}
+                  src={activeHeroImage.url}
+                  alt={activeHeroImage.alt || portfolioData.name}
+                  className="hero-photo-img"
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                  initial={{ opacity: 0, scale: 0.985 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 1.015 }}
+                  transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                />
+              </AnimatePresence>
             </div>
           </motion.div>
         )}
