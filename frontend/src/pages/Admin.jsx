@@ -91,11 +91,6 @@ export default function Admin() {
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [toast, setToast] = useState(null);
   const importRef = useRef(null);
-  const draftRef = useRef(draft);
-  const editVersionRef = useRef(0);
-  const saveInFlightRef = useRef(false);
-  const pendingSaveRef = useRef(false);
-  const autoSaveTimerRef = useRef(null);
 
   const loadLogs = async (authToken = token) => {
     if (!authToken) return;
@@ -133,20 +128,10 @@ export default function Admin() {
   }, []);
 
   useEffect(() => {
-    draftRef.current = draft;
-  }, [draft]);
-
-  useEffect(() => {
     if (!dirty) {
       setDraft(JSON.parse(JSON.stringify(portfolioData)));
     }
   }, [portfolioData, dirty]);
-
-  useEffect(() => {
-    return () => {
-      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
-    };
-  }, []);
 
   useEffect(() => {
     if (authed && activeTab === "logs") {
@@ -155,66 +140,9 @@ export default function Admin() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authed, activeTab]);
 
-  const persistToMongo = async (isAuto = false) => {
-    if (!token) return;
-    if (saveInFlightRef.current) {
-      pendingSaveRef.current = true;
-      return;
-    }
-    saveInFlightRef.current = true;
-    setSaving(true);
-    const versionAtStart = editVersionRef.current;
-    try {
-      const normalized = normalizePortfolioData(draftRef.current);
-      const res = await savePortfolio(normalized, token);
-      setPortfolioData(res.data);
-      setDbMeta(res.meta);
-      if (editVersionRef.current === versionAtStart) {
-        setDraft(JSON.parse(JSON.stringify(res.data)));
-        draftRef.current = JSON.parse(JSON.stringify(res.data));
-        setDirty(false);
-      }
-      showToast(
-        isAuto
-          ? "Saved directly to MongoDB"
-          : "All changes saved and published directly to MongoDB!",
-        "success"
-      );
-      loadLogs();
-    } catch (err) {
-      if (err.message === "UNAUTHORIZED") {
-        handleLogout();
-        setLoginError("Session expired. Please sign in again.");
-      } else {
-        showToast(err.message || "MongoDB save failed.", "error");
-      }
-    } finally {
-      saveInFlightRef.current = false;
-      setSaving(false);
-      if (pendingSaveRef.current || editVersionRef.current !== versionAtStart) {
-        pendingSaveRef.current = false;
-        if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
-        autoSaveTimerRef.current = setTimeout(() => {
-          persistToMongo(true);
-        }, 600);
-      }
-    }
-  };
-
   const updateDraft = (patch) => {
-    setDraft((prev) => {
-      const next = { ...prev, ...patch };
-      draftRef.current = next;
-      return next;
-    });
-    editVersionRef.current += 1;
+    setDraft((prev) => ({ ...prev, ...patch }));
     setDirty(true);
-    if (authed && token) {
-      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
-      autoSaveTimerRef.current = setTimeout(() => {
-        persistToMongo(true);
-      }, 1500);
-    }
   };
 
   const handleLogin = async (e) => {
@@ -242,11 +170,26 @@ export default function Admin() {
   };
 
   const handleSave = async () => {
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current);
-      autoSaveTimerRef.current = null;
+    setSaving(true);
+    try {
+      const normalized = normalizePortfolioData(draft);
+      const res = await savePortfolio(normalized, token);
+      setPortfolioData(res.data);
+      setDbMeta(res.meta);
+      setDraft(JSON.parse(JSON.stringify(res.data)));
+      setDirty(false);
+      showToast("All changes saved and published directly to MongoDB!", "success");
+      loadLogs();
+    } catch (err) {
+      if (err.message === "UNAUTHORIZED") {
+        handleLogout();
+        setLoginError("Session expired. Please sign in again.");
+      } else {
+        showToast(err.message || "Save failed.", "error");
+      }
+    } finally {
+      setSaving(false);
     }
-    await persistToMongo(false);
   };
 
   const handleExport = () => {
@@ -286,21 +229,13 @@ export default function Admin() {
         delete cleaned.updatedAt;
 
         const normalized = normalizePortfolioData(cleaned);
-        if (autoSaveTimerRef.current) {
-          clearTimeout(autoSaveTimerRef.current);
-          autoSaveTimerRef.current = null;
-        }
-        editVersionRef.current += 1;
         setDraft(normalized);
-        draftRef.current = normalized;
         setSaving(true);
         try {
           const res = await savePortfolio(normalized, token, "IMPORT_JSON");
           setPortfolioData(res.data);
           setDbMeta(res.meta);
-          const synced = JSON.parse(JSON.stringify(res.data));
-          setDraft(synced);
-          draftRef.current = synced;
+          setDraft(JSON.parse(JSON.stringify(res.data)));
           setDirty(false);
           showToast("Backup JSON imported and published directly to MongoDB!", "success");
           loadLogs();
@@ -593,7 +528,7 @@ export default function Admin() {
             disabled={saving}
           >
             <Save size={14} />
-            {saving ? "Saving to DB..." : dirty ? "Syncing..." : "Saved in DB"}
+            {saving ? "Saving..." : dirty ? "Save & Publish *" : "Saved"}
           </button>
           <button type="button" className="admin-icon-btn" onClick={handleLogout} title="Log out">
             <LogOut size={15} />
