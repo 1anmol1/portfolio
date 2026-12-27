@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Upload, Plus, Trash2, ArrowUp, ArrowDown, Star, Loader2 } from "lucide-react";
-import { uploadImage } from "../../utils/api";
+import { uploadImage, deleteImageAsset } from "../../utils/api";
 
 const formatBytes = (bytes) => {
   if (!bytes || !Number.isFinite(bytes)) return "";
@@ -93,7 +93,15 @@ export default function AdminMediaUploader({
     onChange(next);
   };
 
-  const remove = (idx) => onChange(safeImages.filter((_, i) => i !== idx));
+  const remove = (idx) => {
+    const removed = safeImages[idx];
+    const next = safeImages.filter((_, i) => i !== idx);
+    onChange(next);
+    if (removed?.url && !next.some((item) => item.url === removed.url)) {
+      // Remove orphaned MongoDB ImageAsset in background if not referenced elsewhere
+      deleteImageAsset(removed.url, token);
+    }
+  };
 
   return (
     <div className="admin-field span-2">

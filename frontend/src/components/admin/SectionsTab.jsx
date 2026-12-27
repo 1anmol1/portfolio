@@ -531,7 +531,12 @@ export default function SectionsTab({ draft, updateDraft, token, existingPhotos 
                                   <CustomFieldsEditor fields={item.customFields || []} onChange={(customFields) => updateCustomItem(cs.id, item.id, { customFields })} />
                                   <AdminMediaUploader
                                     images={item.images || []}
-                                    onChange={(images) => updateCustomItem(cs.id, item.id, { images })}
+                                    onChange={(images) =>
+                                      updateCustomItem(cs.id, item.id, {
+                                        images,
+                                        image: images[0]?.url || "",
+                                      })
+                                    }
                                     folder={`custom/${cs.id}`}
                                     token={token}
                                     label="Item Photos (Slideshow)"

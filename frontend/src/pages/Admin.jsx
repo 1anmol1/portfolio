@@ -487,7 +487,6 @@ export default function Admin() {
       list.push({ url: clean, label: label || "Photo" });
     };
 
-    push("/Photograph.jpg", "Default Portrait");
     Object.entries(draft.sectionPhotos || {}).forEach(([secKey, photo]) => {
       if (photo?.url) push(photo.url, photo.caption || `${secKey} photo`);
       if (Array.isArray(photo?.images)) {
@@ -872,7 +871,7 @@ export default function Admin() {
                         folder="hero"
                         token={token}
                         multiple={true}
-                        label="Hero Photos (Changes automatically every 4s, no border)"
+                        label="Hero Photos (Changes automatically every 2.6s, no border)"
                       />
 
                       {existingPhotos.length > 0 && (
@@ -1200,7 +1199,12 @@ export default function Admin() {
                           <CustomFieldsEditor fields={edu.customFields || []} onChange={(customFields) => updateArrayItem("education", edu.id, { customFields })} />
                           <AdminMediaUploader
                             images={edu.images || []}
-                            onChange={(images) => updateArrayItem("education", edu.id, { images })}
+                            onChange={(images) =>
+                              updateArrayItem("education", edu.id, {
+                                images,
+                                image: images[0]?.url || "",
+                              })
+                            }
                             folder="education"
                             token={token}
                             label="Campus & Certificate Photos (Slideshow)"
@@ -1308,7 +1312,12 @@ export default function Admin() {
                           <CustomFieldsEditor fields={exp.customFields || []} onChange={(customFields) => updateArrayItem("experience", exp.id, { customFields })} />
                           <AdminMediaUploader
                             images={exp.images || []}
-                            onChange={(images) => updateArrayItem("experience", exp.id, { images })}
+                            onChange={(images) =>
+                              updateArrayItem("experience", exp.id, {
+                                images,
+                                image: images[0]?.url || "",
+                              })
+                            }
                             folder="experience"
                             token={token}
                             label="Company Photos / Work Samples (Slideshow)"
@@ -1679,7 +1688,12 @@ export default function Admin() {
                           <CustomFieldsEditor fields={ach.customFields || []} onChange={(customFields) => updateArrayItem("achievements", ach.id, { customFields })} />
                           <AdminMediaUploader
                             images={ach.images || []}
-                            onChange={(images) => updateArrayItem("achievements", ach.id, { images })}
+                            onChange={(images) =>
+                              updateArrayItem("achievements", ach.id, {
+                                images,
+                                image: images[0]?.url || "",
+                              })
+                            }
                             folder={`achievements/${ach.id}`}
                             token={token}
                             label="Achievement Photos (Slideshow)"

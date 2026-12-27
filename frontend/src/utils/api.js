@@ -337,7 +337,7 @@ export async function uploadImage(file, folder = "portfolio", token = "") {
       }),
     });
   } catch {
-    throw new Error("Server unreachable. Image was NOT uploaded — please retry once Render is online.");
+    throw new Error("Server unreachable. Image was NOT uploaded. Please retry once Render is online.");
   }
 
   const json = await res.json().catch(() => ({}));
@@ -357,4 +357,19 @@ export async function uploadImage(file, folder = "portfolio", token = "") {
     originalBytes,
     compressedBytes,
   };
+}
+
+export async function deleteImageAsset(url, token) {
+  const match = String(url || "").match(/\/api\/images\/([a-fA-F0-9]{24})/);
+  if (!match || !token) return { deleted: false };
+  try {
+    const res = await fetch(`${getApiBase()}/api/images/${match[1]}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return { deleted: false };
+    return await res.json().catch(() => ({ deleted: false }));
+  } catch {
+    return { deleted: false };
+  }
 }

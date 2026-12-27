@@ -762,7 +762,8 @@ export const makeId = (prefix = "item") =>
   `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
 export const normalizeImages = (images, fallbackUrl, fallbackTitle = "") => {
-  const list = Array.isArray(images)
+  const hasExplicitArray = Array.isArray(images);
+  const list = hasExplicitArray
     ? images
         .map((img) => {
           if (typeof img === "string") {
@@ -783,7 +784,8 @@ export const normalizeImages = (images, fallbackUrl, fallbackTitle = "") => {
         .filter((img) => img && img.url)
     : [];
 
-  if (list.length === 0 && fallbackUrl && typeof fallbackUrl === "string" && fallbackUrl.trim()) {
+  // Only fall back to legacy single image URL when `images` was never provided (not when cleared to [])
+  if (!hasExplicitArray && list.length === 0 && fallbackUrl && typeof fallbackUrl === "string" && fallbackUrl.trim()) {
     list.push({
       url: fallbackUrl.trim(),
       title: stripEmDash(fallbackTitle),
@@ -833,23 +835,39 @@ export function normalizePortfolioData(raw) {
           .filter(Boolean)
       : [];
 
+  const rawHero = raw.sectionPhotos?.hero && typeof raw.sectionPhotos.hero === "object" ? raw.sectionPhotos.hero : null;
+  const heroHasExplicitImages = Array.isArray(rawHero?.images);
+  const heroImages = normalizeGallery(rawHero?.images);
+  const heroUrl = heroHasExplicitImages
+    ? heroImages[0]?.url || ""
+    : rawHero?.url !== undefined
+    ? rawHero.url
+    : base.sectionPhotos.hero.url;
+
+  const rawAbout = raw.sectionPhotos?.about && typeof raw.sectionPhotos.about === "object" ? raw.sectionPhotos.about : null;
+  const aboutHasExplicitImages = Array.isArray(rawAbout?.images);
+  const aboutImages = normalizeGallery(rawAbout?.images);
+  const aboutUrl = aboutHasExplicitImages
+    ? aboutImages[0]?.url || ""
+    : rawAbout?.url !== undefined
+    ? rawAbout.url
+    : base.sectionPhotos.about.url;
+
   merged.sectionPhotos = {
     ...base.sectionPhotos,
     ...(raw.sectionPhotos && typeof raw.sectionPhotos === "object" ? raw.sectionPhotos : {}),
     hero: {
       ...base.sectionPhotos.hero,
-      ...(raw.sectionPhotos?.hero && typeof raw.sectionPhotos.hero === "object"
-        ? raw.sectionPhotos.hero
-        : {}),
-      images: normalizeGallery(raw.sectionPhotos?.hero?.images),
+      ...(rawHero || {}),
+      images: heroImages,
+      url: heroUrl,
     },
     about: {
       ...base.sectionPhotos.about,
-      ...(raw.sectionPhotos?.about && typeof raw.sectionPhotos.about === "object"
-        ? raw.sectionPhotos.about
-        : {}),
-      images: normalizeGallery(raw.sectionPhotos?.about?.images),
-      includePortfolioPhotos: raw.sectionPhotos?.about?.includePortfolioPhotos === true,
+      ...(rawAbout || {}),
+      images: aboutImages,
+      url: aboutUrl,
+      includePortfolioPhotos: rawAbout?.includePortfolioPhotos === true,
     },
   };
 
@@ -929,37 +947,45 @@ export function normalizePortfolioData(raw) {
   }
 
   // Normalize education
-  merged.education = (Array.isArray(raw.education) ? raw.education : base.education).map((edu, i) => ({
-    id: edu.id || `edu-${i}`,
-    school: stripEmDash(edu.school || ""),
-    degree: stripEmDash(edu.degree || ""),
-    duration: stripEmDash(edu.duration || ""),
-    location: stripEmDash(edu.location || ""),
-    score: stripEmDash(edu.score || ""),
-    website: edu.website || "",
-    description: stripEmDash(edu.description || ""),
-    highlights: Array.isArray(edu.highlights) ? edu.highlights.map(stripEmDash) : [],
-    tags: Array.isArray(edu.tags) ? edu.tags : [],
-    images: normalizeImages(edu.images, edu.image, edu.school),
-    customFields: Array.isArray(edu.customFields) ? edu.customFields : [],
-    visible: edu.visible !== false,
-  }));
+  merged.education = (Array.isArray(raw.education) ? raw.education : base.education).map((edu, i) => {
+    const imgs = normalizeImages(edu.images, edu.image, edu.school);
+    return {
+      id: edu.id || `edu-${i}`,
+      school: stripEmDash(edu.school || ""),
+      degree: stripEmDash(edu.degree || ""),
+      duration: stripEmDash(edu.duration || ""),
+      location: stripEmDash(edu.location || ""),
+      score: stripEmDash(edu.score || ""),
+      website: edu.website || "",
+      description: stripEmDash(edu.description || ""),
+      highlights: Array.isArray(edu.highlights) ? edu.highlights.map(stripEmDash) : [],
+      tags: Array.isArray(edu.tags) ? edu.tags : [],
+      image: imgs[0]?.url || "",
+      images: imgs,
+      customFields: Array.isArray(edu.customFields) ? edu.customFields : [],
+      visible: edu.visible !== false,
+    };
+  });
 
   // Normalize experience
-  merged.experience = (Array.isArray(raw.experience) ? raw.experience : base.experience).map((exp, i) => ({
-    id: exp.id || `exp-${i}`,
-    role: stripEmDash(exp.role || ""),
-    company: stripEmDash(exp.company || ""),
-    location: stripEmDash(exp.location || ""),
-    duration: stripEmDash(exp.duration || ""),
-    website: exp.website || "",
-    description: stripEmDash(exp.description || ""),
-    points: Array.isArray(exp.points) ? exp.points.map(stripEmDash) : [],
-    tags: Array.isArray(exp.tags) ? exp.tags : [],
-    images: normalizeImages(exp.images, exp.image, exp.company),
-    customFields: Array.isArray(exp.customFields) ? exp.customFields : [],
-    visible: exp.visible !== false,
-  }));
+  merged.experience = (Array.isArray(raw.experience) ? raw.experience : base.experience).map((exp, i) => {
+    const imgs = normalizeImages(exp.images, exp.image, exp.company);
+    return {
+      id: exp.id || `exp-${i}`,
+      role: stripEmDash(exp.role || ""),
+      company: stripEmDash(exp.company || ""),
+      location: stripEmDash(exp.location || ""),
+      duration: stripEmDash(exp.duration || ""),
+      website: exp.website || "",
+      description: stripEmDash(exp.description || ""),
+      points: Array.isArray(exp.points) ? exp.points.map(stripEmDash) : [],
+      tags: Array.isArray(exp.tags) ? exp.tags : [],
+      image: imgs[0]?.url || "",
+      images: imgs,
+      customFields: Array.isArray(exp.customFields) ? exp.customFields : [],
+      visible: exp.visible !== false,
+    };
+  });
 
   // Normalize projects
   merged.projects = (Array.isArray(raw.projects) ? raw.projects : base.projects).map((p, i) => {
@@ -976,7 +1002,7 @@ export function normalizePortfolioData(raw) {
       link: p.link || "",
       github: p.github || "",
       demoVideo: p.demoVideo || "",
-      image: imgs[0]?.url || p.image || "",
+      image: imgs[0]?.url || "",
       images: imgs,
       color: p.color || "#2563eb",
       tags: Array.isArray(p.tags) ? p.tags : [],
@@ -1023,21 +1049,25 @@ export function normalizePortfolioData(raw) {
   merged.skillLinks = raw.skillLinks && typeof raw.skillLinks === "object" ? raw.skillLinks : {};
 
   // Normalize achievements
-  merged.achievements = (Array.isArray(raw.achievements) ? raw.achievements : base.achievements).map((a, i) => ({
-    id: a.id || `ach-${i}`,
-    title: stripEmDash(a.title || ""),
-    subtitle: stripEmDash(a.subtitle || ""),
-    date: stripEmDash(a.date || ""),
-    category: stripEmDash(a.category || ""),
-    iconName: a.iconName || "Trophy",
-    color: a.color || "#2563eb",
-    description: stripEmDash(a.description || ""),
-    longDescription: stripEmDash(a.longDescription || a.description || ""),
-    link: a.link || "",
-    images: normalizeImages(a.images, a.image, a.title),
-    customFields: Array.isArray(a.customFields) ? a.customFields : [],
-    visible: a.visible !== false,
-  }));
+  merged.achievements = (Array.isArray(raw.achievements) ? raw.achievements : base.achievements).map((a, i) => {
+    const imgs = normalizeImages(a.images, a.image, a.title);
+    return {
+      id: a.id || `ach-${i}`,
+      title: stripEmDash(a.title || ""),
+      subtitle: stripEmDash(a.subtitle || ""),
+      date: stripEmDash(a.date || ""),
+      category: stripEmDash(a.category || ""),
+      iconName: a.iconName || "Trophy",
+      color: a.color || "#2563eb",
+      description: stripEmDash(a.description || ""),
+      longDescription: stripEmDash(a.longDescription || a.description || ""),
+      link: a.link || "",
+      image: imgs[0]?.url || "",
+      images: imgs,
+      customFields: Array.isArray(a.customFields) ? a.customFields : [],
+      visible: a.visible !== false,
+    };
+  });
 
   // Normalize custom sections
   merged.customSections = (Array.isArray(raw.customSections) ? raw.customSections : []).map((sec, i) => ({
@@ -1048,21 +1078,25 @@ export function normalizePortfolioData(raw) {
     description: stripEmDash(sec.description || ""),
     layout: ["cards", "grid", "list", "gallery"].includes(sec.layout) ? sec.layout : "cards",
     visible: sec.visible !== false,
-    items: (Array.isArray(sec.items) ? sec.items : []).map((item, j) => ({
-      id: item.id || `citem-${i}-${j}`,
-      title: stripEmDash(item.title || ""),
-      subtitle: stripEmDash(item.subtitle || ""),
-      date: stripEmDash(item.date || ""),
-      description: stripEmDash(item.description || ""),
-      longDescription: stripEmDash(item.longDescription || item.description || ""),
-      link: item.link || "",
-      color: item.color || "#2563eb",
-      tags: Array.isArray(item.tags) ? item.tags : [],
-      highlights: Array.isArray(item.highlights) ? item.highlights.map(stripEmDash) : [],
-      images: normalizeImages(item.images, item.image, item.title),
-      customFields: Array.isArray(item.customFields) ? item.customFields : [],
-      visible: item.visible !== false,
-    })),
+    items: (Array.isArray(sec.items) ? sec.items : []).map((item, j) => {
+      const imgs = normalizeImages(item.images, item.image, item.title);
+      return {
+        id: item.id || `citem-${i}-${j}`,
+        title: stripEmDash(item.title || ""),
+        subtitle: stripEmDash(item.subtitle || ""),
+        date: stripEmDash(item.date || ""),
+        description: stripEmDash(item.description || ""),
+        longDescription: stripEmDash(item.longDescription || item.description || ""),
+        link: item.link || "",
+        color: item.color || "#2563eb",
+        tags: Array.isArray(item.tags) ? item.tags : [],
+        highlights: Array.isArray(item.highlights) ? item.highlights.map(stripEmDash) : [],
+        image: imgs[0]?.url || "",
+        images: imgs,
+        customFields: Array.isArray(item.customFields) ? item.customFields : [],
+        visible: item.visible !== false,
+      };
+    }),
   }));
 
   // Normalize contact & footer

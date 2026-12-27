@@ -208,6 +208,38 @@ app.get("/api/logs", requireAdmin, async (req, res) => {
   }
 });
 
+const collectReferencedImageIds = (doc) => {
+  const ids = new Set();
+  if (!doc) return ids;
+  const raw = JSON.stringify(doc);
+  const re = /\/api\/images\/([a-fA-F0-9]{24})/g;
+  let match;
+  while ((match = re.exec(raw)) !== null) {
+    ids.add(match[1]);
+  }
+  return ids;
+};
+
+const pruneOrphanImageAssets = async (savedDoc) => {
+  if (!isDbConnected() || !savedDoc) return;
+  try {
+    const referenced = collectReferencedImageIds(savedDoc);
+    const graceCutoff = new Date(Date.now() - 2 * 60 * 1000);
+    const candidates = await ImageAsset.find(
+      { createdAt: { $lt: graceCutoff } },
+      { _id: 1 }
+    ).lean();
+    const toDelete = candidates
+      .map((c) => String(c._id))
+      .filter((id) => !referenced.has(id));
+    if (toDelete.length > 0) {
+      await ImageAsset.deleteMany({ _id: { $in: toDelete } });
+    }
+  } catch (err) {
+    console.warn("Orphan image cleanup failed:", err.message);
+  }
+};
+
 app.put("/api/portfolio", requireAdmin, async (req, res) => {
   try {
     const rawBody = req.body && typeof req.body === "object" ? req.body : {};
@@ -245,6 +277,9 @@ app.put("/api/portfolio", requireAdmin, async (req, res) => {
           : "Saved and published portfolio changes",
       details: diffDetails,
     });
+
+    // Clean up deleted MongoDB ImageAsset docs once no longer referenced
+    pruneOrphanImageAssets(updated);
 
     res.json({
       ...stripMongoMeta(updated),
@@ -381,6 +416,35 @@ app.get("/api/images/:id", async (req, res) => {
   } catch (error) {
     console.error("Error serving image:", error);
     return res.status(500).send("Failed to load image.");
+  }
+});
+
+app.delete("/api/images/:id", requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ message: "Invalid image ID." });
+    }
+    if (!isDbConnected()) {
+      return res.status(503).json({ message: "Database unavailable." });
+    }
+    const existing = await Portfolio.findOne().lean();
+    const referenced = collectReferencedImageIds(existing);
+    if (referenced.has(String(id))) {
+      return res.json({ deleted: false, reason: "still_in_use" });
+    }
+    const removed = await ImageAsset.findByIdAndDelete(id);
+    if (removed) {
+      await writeActivityLog({
+        action: "IMAGE_DELETE",
+        summary: "Deleted image from MongoDB",
+        details: `MongoDB ImageAsset: ${id}`,
+      });
+    }
+    return res.json({ deleted: Boolean(removed), id });
+  } catch (error) {
+    console.error("Error deleting image:", error);
+    return res.status(500).json({ message: "Failed to delete image." });
   }
 });
 
