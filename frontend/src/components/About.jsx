@@ -5,7 +5,6 @@ import { ArrowUpRight, MapPin } from "lucide-react";
 import { PortfolioContext } from "../App";
 import { saveHomeScroll } from "../utils/visited";
 import { SectionTitle, collectSkillTerms, formatScore, renderRichText } from "./RichText";
-import SectionPhoto from "./SectionPhoto";
 import { getCleanImageAlt } from "../utils/imageAlt";
 
 function collectAboutSlides(portfolioData) {
@@ -141,11 +140,8 @@ export function EducationSection({ meta }) {
           </div>
         </div>
 
-        <SectionPhoto photo={portfolioData.sectionPhotos?.education} fallbackAlt="Education" variant="banner" />
-
         <div className="interactive-cards-grid">
           {items.map((edu, i) => {
-            const cover = edu.images?.[0]?.url;
             const cleanScore = formatScore(edu.score);
             return (
               <motion.button
@@ -163,12 +159,6 @@ export function EducationSection({ meta }) {
                 }}
                 aria-label={`Open ${edu.school}`}
               >
-                {cover && (
-                  <div className="entity-card-cover">
-                    <img src={cover} alt={edu.school} loading="lazy" />
-                  </div>
-                )}
-
                 <div className="entity-card-inner">
                   <div className="card-head-aligned">
                     <div className="card-head-left">
@@ -232,11 +222,8 @@ export function ExperienceSection({ meta }) {
           </div>
         </div>
 
-        <SectionPhoto photo={portfolioData.sectionPhotos?.experience} fallbackAlt="Experience" variant="banner" />
-
         <div className="experience-list">
           {items.map((exp, i) => {
-            const cover = exp.images?.[0]?.url;
             const skillTerms = collectSkillTerms(portfolioData, exp.tags);
             return (
               <motion.button
@@ -299,12 +286,6 @@ export function ExperienceSection({ meta }) {
                     </div>
                   )}
                 </div>
-
-                {cover && (
-                  <div className="experience-card-thumb">
-                    <img src={cover} alt={exp.company} loading="lazy" />
-                  </div>
-                )}
               </motion.button>
             );
           })}

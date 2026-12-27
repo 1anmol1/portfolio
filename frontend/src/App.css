@@ -1460,8 +1460,8 @@ h1, h2, h3, h4 {
   padding: 26px;
   cursor: pointer;
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 24px;
+  grid-template-columns: 1fr;
+  gap: 20px;
   align-items: center;
   box-shadow: var(--shadow-sm);
   transition: transform 0.28s var(--ease), border-color 0.28s, box-shadow 0.28s;
