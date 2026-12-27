@@ -55,8 +55,12 @@ function ProjectCard({ project, isFeatured, index, portfolioData }) {
       <div className="project-card-body">
         <div className="card-head-aligned">
           <div className="card-head-left">
-            <h3 className="project-card-name">{project.name}</h3>
-            <p className="project-card-subtitle">{project.subtitle}</p>
+            <h3 className="project-card-name">
+              {renderRichText(project.name, { allowUnderlines })}
+            </h3>
+            <p className="project-card-subtitle">
+              {renderRichText(project.subtitle, { allowUnderlines })}
+            </p>
           </div>
           <div className="card-head-right">
             {project.date && <time className="duration-text">{project.date}</time>}
@@ -129,7 +133,13 @@ function Projects({ meta }) {
               text={meta?.headline || "Projects"}
               showUnderline={showTitleUnderline}
             />
-            {meta?.description && <p className="section-body">{meta.description}</p>}
+            {meta?.description && (
+              <p className="section-body">
+                {renderRichText(meta.description, {
+                  allowUnderlines: portfolioData.enableUnderlines !== false,
+                })}
+              </p>
+            )}
           </div>
         </div>
 

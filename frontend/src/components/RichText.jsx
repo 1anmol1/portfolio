@@ -29,6 +29,7 @@ export function ScrollUnderline({
 }
 
 export function SectionTitle({ text, className = "", showUnderline = true }) {
+  const cleanTitle = typeof text === "string" ? text.replace(/<\/?u>/gi, "") : text;
   return (
     <motion.h2
       className={`section-headline ${showUnderline ? "with-reveal-line" : ""} ${className}`}
@@ -45,10 +46,12 @@ export function SectionTitle({ text, className = "", showUnderline = true }) {
           viewport={{ once: true, amount: "some" }}
           transition={{ duration: 0.65, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
         >
-          {text}
+          {cleanTitle}
         </motion.span>
       ) : (
-        <span className="section-headline-text">{text}</span>
+        <span className="section-headline-text">
+          {renderRichText(text, { allowUnderlines: true })}
+        </span>
       )}
     </motion.h2>
   );
@@ -163,14 +166,14 @@ export function renderRichText(
   while ((match = uRegex.exec(text)) !== null) {
     if (match.index > lastIndex) {
       const before = highlightSkillsInPlainText(
-        text.slice(lastIndex, match.index),
+        text.slice(lastIndex, match.index).replace(/<\/?u>/gi, ""),
         skillTerms,
         `p-${idx}`,
         activeSkill
       );
       if (before) segments.push(<React.Fragment key={`pre-${idx}`}>{before}</React.Fragment>);
     }
-    const inner = match[1];
+    const inner = match[1].replace(/<\/?u>/gi, "");
     segments.push(
       allowUnderlines ? (
         <ScrollUnderline key={`u-${idx}`} delay={0.1}>
@@ -188,7 +191,7 @@ export function renderRichText(
 
   if (lastIndex < text.length) {
     const rest = highlightSkillsInPlainText(
-      text.slice(lastIndex),
+      text.slice(lastIndex).replace(/<\/?u>/gi, ""),
       skillTerms,
       `end-${idx}`,
       activeSkill
@@ -196,5 +199,7 @@ export function renderRichText(
     if (rest) segments.push(<React.Fragment key={`post-${idx}`}>{rest}</React.Fragment>);
   }
 
-  return segments.length > 0 ? segments : text;
+  return segments.length > 0
+    ? segments
+    : highlightSkillsInPlainText(text.replace(/<\/?u>/gi, ""), skillTerms, "full", activeSkill);
 }

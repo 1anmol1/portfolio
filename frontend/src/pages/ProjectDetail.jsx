@@ -123,8 +123,14 @@ function ProjectDetail() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45 }}
           >
-            <h1 className="project-detail-title">{project.name}</h1>
-            {project.subtitle && <p className="project-detail-subtitle">{project.subtitle}</p>}
+            <h1 className="project-detail-title">
+              {renderRichText(project.name, { allowUnderlines })}
+            </h1>
+            {project.subtitle && (
+              <p className="project-detail-subtitle">
+                {renderRichText(project.subtitle, { allowUnderlines })}
+              </p>
+            )}
 
             {/* Metadata neatly below title */}
             {(project.category || project.status || project.date || project.achievement) && (
@@ -239,7 +245,7 @@ function ProjectDetail() {
                         <UserCheck size={14} />
                         <div>
                           <span>Role</span>
-                          <strong>{project.role}</strong>
+                          <strong>{renderRichText(project.role, { allowUnderlines })}</strong>
                         </div>
                       </div>
                     )}
@@ -271,8 +277,8 @@ function ProjectDetail() {
                   <div className="sidebar-specs-list">
                     {project.customFields.map((cf, i) => (
                       <div className="sidebar-spec-row" key={i}>
-                        <span>{cf.label}</span>
-                        <strong>{cf.value}</strong>
+                        <span>{renderRichText(cf.label, { allowUnderlines })}</span>
+                        <strong>{renderRichText(cf.value, { allowUnderlines })}</strong>
                       </div>
                     ))}
                   </div>

@@ -25,7 +25,11 @@ export default function Achievements({ meta }) {
               text={meta?.headline || "Honours & Achievements"}
               showUnderline={showTitleUnderline}
             />
-            {meta?.description && <p className="section-body">{meta.description}</p>}
+            {meta?.description && (
+              <p className="section-body">
+                {renderRichText(meta.description, { allowUnderlines })}
+              </p>
+            )}
           </div>
         </div>
 
@@ -74,14 +78,18 @@ export default function Achievements({ meta }) {
 
                 <div className="achievement-card-body">
                   <div className="achievement-card-title-row">
-                    <h3 className="achievement-card-title">{ach.title}</h3>
+                    <h3 className="achievement-card-title">
+                      {renderRichText(ach.title, { allowUnderlines })}
+                    </h3>
                     <div className="project-arrow" aria-hidden="true">
                       <ArrowUpRight size={15} />
                     </div>
                   </div>
 
                   {ach.subtitle && (
-                    <p className="achievement-card-sub">{ach.subtitle}</p>
+                    <p className="achievement-card-sub">
+                      {renderRichText(ach.subtitle, { allowUnderlines })}
+                    </p>
                   )}
 
                   <p className="achievement-card-desc">

@@ -28,7 +28,11 @@ export default function CustomSection({ section, isAlt = false }) {
               text={section.headline || section.label}
               showUnderline={showTitleUnderline}
             />
-            {section.description && <p className="section-body">{section.description}</p>}
+            {section.description && (
+              <p className="section-body">
+                {renderRichText(section.description, { allowUnderlines })}
+              </p>
+            )}
           </div>
         </div>
 
@@ -76,12 +80,18 @@ export default function CustomSection({ section, isAlt = false }) {
 
                   <div className="achievement-card-body">
                     <div className="achievement-card-title-row">
-                      <h3 className="achievement-card-title">{item.title}</h3>
+                      <h3 className="achievement-card-title">
+                        {renderRichText(item.title, { allowUnderlines })}
+                      </h3>
                       <div className="project-arrow" aria-hidden="true">
                         <ArrowUpRight size={15} />
                       </div>
                     </div>
-                    {item.subtitle && <p className="achievement-card-sub">{item.subtitle}</p>}
+                    {item.subtitle && (
+                      <p className="achievement-card-sub">
+                        {renderRichText(item.subtitle, { allowUnderlines })}
+                      </p>
+                    )}
                     {item.description && (
                       <p className="achievement-card-desc">
                         {renderRichText(item.description, { allowUnderlines })}

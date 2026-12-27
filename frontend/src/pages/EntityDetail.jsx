@@ -234,8 +234,14 @@ export default function EntityDetail({ type }) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45 }}
           >
-            <h1 className="project-detail-title">{item.title}</h1>
-            {item.subtitle && <p className="project-detail-subtitle">{item.subtitle}</p>}
+            <h1 className="project-detail-title">
+              {renderRichText(item.title, { allowUnderlines })}
+            </h1>
+            {item.subtitle && (
+              <p className="project-detail-subtitle">
+                {renderRichText(item.subtitle, { allowUnderlines })}
+              </p>
+            )}
 
             {/* Clean metadata below title (no icons, no pill capsules, no "CGPA:" prefix) */}
             <div className="detail-meta-inline">
@@ -244,9 +250,17 @@ export default function EntityDetail({ type }) {
                   {badgeLabel}
                 </span>
               )}
-              {item.score && <span className="entity-score-text">{item.score}</span>}
+              {item.score && (
+                <span className="entity-score-text">
+                  {renderRichText(item.score, { allowUnderlines })}
+                </span>
+              )}
               {item.duration && <time className="duration-text">{item.duration}</time>}
-              {item.location && <span className="meta-text-muted">{item.location}</span>}
+              {item.location && (
+                <span className="meta-text-muted">
+                  {renderRichText(item.location, { allowUnderlines })}
+                </span>
+              )}
             </div>
 
             {activeSkill && (
@@ -331,7 +345,7 @@ export default function EntityDetail({ type }) {
                       {item.score && (
                         <div className="sidebar-spec-row">
                           <span>Score</span>
-                          <strong>{item.score}</strong>
+                          <strong>{renderRichText(item.score, { allowUnderlines })}</strong>
                         </div>
                       )}
                       {item.duration && (
@@ -343,7 +357,7 @@ export default function EntityDetail({ type }) {
                       {item.location && (
                         <div className="sidebar-spec-row">
                           <span>Location</span>
-                          <strong>{item.location}</strong>
+                          <strong>{renderRichText(item.location, { allowUnderlines })}</strong>
                         </div>
                       )}
                     </div>
@@ -356,8 +370,8 @@ export default function EntityDetail({ type }) {
                     <div className="sidebar-specs-list">
                       {item.customFields.map((cf, i) => (
                         <div className="sidebar-spec-row" key={i}>
-                          <span>{cf.label}</span>
-                          <strong>{cf.value}</strong>
+                          <span>{renderRichText(cf.label, { allowUnderlines })}</span>
+                          <strong>{renderRichText(cf.value, { allowUnderlines })}</strong>
                         </div>
                       ))}
                     </div>

@@ -148,12 +148,18 @@ function Hero() {
               >
                 {roleParts.length >= 2 ? (
                   <span className="hero-current-pill hero-role-split">
-                    <span className="hero-role-primary">{roleParts[0]}</span>
+                    <span className="hero-role-primary">
+                      {renderRichText(roleParts[0], { allowUnderlines })}
+                    </span>
                     <span className="hero-role-sep" aria-hidden="true"> | </span>
-                    <span className="hero-role-secondary">{roleParts.slice(1).join(" | ")}</span>
+                    <span className="hero-role-secondary">
+                      {renderRichText(roleParts.slice(1).join(" | "), { allowUnderlines })}
+                    </span>
                   </span>
                 ) : (
-                  <span className="hero-current-pill">{portfolioData.role}</span>
+                  <span className="hero-current-pill">
+                    {renderRichText(portfolioData.role, { allowUnderlines })}
+                  </span>
                 )}
               </motion.div>
             );

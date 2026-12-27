@@ -8,7 +8,7 @@ import {
   findMatchingTargets,
   pickSkillTarget,
 } from "../utils/skillLinks";
-import { SectionTitle } from "./RichText";
+import { SectionTitle, renderRichText } from "./RichText";
 import SectionPhoto from "./SectionPhoto";
 
 function Skills({ meta }) {
@@ -62,8 +62,11 @@ function Skills({ meta }) {
               showUnderline={showTitleUnderline}
             />
             <p className="section-body">
-              {meta?.description ||
-                "Tap any underlined skill to jump to and highlight the project, company, or achievement mentioning it."}
+              {renderRichText(
+                meta?.description ||
+                  "Tap any underlined skill to jump to and highlight the project, company, or achievement mentioning it.",
+                { allowUnderlines: portfolioData.enableUnderlines !== false }
+              )}
             </p>
           </div>
         </div>

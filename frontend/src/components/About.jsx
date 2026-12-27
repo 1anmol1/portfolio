@@ -136,7 +136,11 @@ export function EducationSection({ meta }) {
               text={meta?.headline || "Education"}
               showUnderline={showTitleUnderline}
             />
-            {meta?.description && <p className="section-body">{meta.description}</p>}
+            {meta?.description && (
+              <p className="section-body">
+                {renderRichText(meta.description, { allowUnderlines })}
+              </p>
+            )}
           </div>
         </div>
 
@@ -162,8 +166,12 @@ export function EducationSection({ meta }) {
                 <div className="entity-card-inner">
                   <div className="card-head-aligned">
                     <div className="card-head-left">
-                      <h3 className="entity-title">{edu.school}</h3>
-                      <p className="entity-subtitle">{edu.degree}</p>
+                      <h3 className="entity-title">
+                        {renderRichText(edu.school, { allowUnderlines })}
+                      </h3>
+                      <p className="entity-subtitle">
+                        {renderRichText(edu.degree, { allowUnderlines })}
+                      </p>
                     </div>
                     <div className="card-head-right">
                       {edu.duration && (
@@ -177,7 +185,9 @@ export function EducationSection({ meta }) {
 
                   <div className="entity-meta-row">
                     {cleanScore && (
-                      <span className="entity-score-text">{cleanScore}</span>
+                      <span className="entity-score-text">
+                        {renderRichText(cleanScore, { allowUnderlines })}
+                      </span>
                     )}
                     {edu.location && (
                       <span className="entity-meta-text">
@@ -218,7 +228,11 @@ export function ExperienceSection({ meta }) {
               text={meta?.headline || "Experience"}
               showUnderline={showTitleUnderline}
             />
-            {meta?.description && <p className="section-body">{meta.description}</p>}
+            {meta?.description && (
+              <p className="section-body">
+                {renderRichText(meta.description, { allowUnderlines })}
+              </p>
+            )}
           </div>
         </div>
 
@@ -244,10 +258,14 @@ export function ExperienceSection({ meta }) {
                 <div className="experience-card-main">
                   <div className="card-head-aligned">
                     <div className="card-head-left">
-                      <h3 className="entity-title">{exp.role}</h3>
+                      <h3 className="entity-title">
+                        {renderRichText(exp.role, { allowUnderlines })}
+                      </h3>
                       <p className="entity-subtitle">
-                        {exp.company}
-                        {exp.location ? ` | ${exp.location}` : ""}
+                        {renderRichText(exp.company, { allowUnderlines })}
+                        {exp.location ? (
+                          <> | {renderRichText(exp.location, { allowUnderlines })}</>
+                        ) : null}
                       </p>
                     </div>
 
