@@ -453,6 +453,54 @@ export default function Admin() {
 
   const existingPhotos = getAllExistingPhotos();
 
+  const removePhotoEverywhere = (targetUrl) => {
+    if (!targetUrl) return;
+    const filterList = (arr) =>
+      Array.isArray(arr) ? arr.filter((img) => (typeof img === "string" ? img : img?.url) !== targetUrl) : [];
+
+    const nextSectionPhotos = { ...(draft.sectionPhotos || {}) };
+    Object.keys(nextSectionPhotos).forEach((secKey) => {
+      const sp = nextSectionPhotos[secKey];
+      if (!sp || typeof sp !== "object") return;
+      const nextImages = Array.isArray(sp.images) ? filterList(sp.images) : sp.images;
+      const nextUrl =
+        sp.url === targetUrl
+          ? (Array.isArray(nextImages) ? nextImages[0]?.url || "" : "")
+          : sp.url;
+      nextSectionPhotos[secKey] = {
+        ...sp,
+        ...(Array.isArray(sp.images) ? { images: nextImages } : {}),
+        url: nextUrl,
+      };
+    });
+
+    const cleanCollection = (arr) =>
+      (Array.isArray(arr) ? arr : []).map((item) => {
+        const nextImages = filterList(item.images);
+        const hadInImage = item.image === targetUrl;
+        const hadInImages = (item.images || []).length !== nextImages.length;
+        if (!hadInImage && !hadInImages) return item;
+        return {
+          ...item,
+          images: nextImages,
+          image: hadInImage ? nextImages[0]?.url || "" : item.image,
+        };
+      });
+
+    updateDraft({
+      sectionPhotos: nextSectionPhotos,
+      projects: cleanCollection(draft.projects),
+      achievements: cleanCollection(draft.achievements),
+      education: cleanCollection(draft.education),
+      experience: cleanCollection(draft.experience),
+      customSections: (draft.customSections || []).map((cs) => ({
+        ...cs,
+        items: cleanCollection(cs.items),
+      })),
+    });
+    showToast("Image removed from draft. Click Save & Publish to delete from MongoDB.");
+  };
+
   const handleAdminUnderlineShortcut = (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "u") return;
     const el = e.target;
@@ -818,22 +866,35 @@ export default function Admin() {
                             {existingPhotos.map((p) => {
                               const alreadyAdded = heroGallery.some((g) => g.url === p.url);
                               return (
-                                <button
-                                  type="button"
-                                  key={p.url}
-                                  className={`existing-photo-option ${alreadyAdded ? "is-selected" : ""}`}
-                                  onClick={() => {
-                                    if (alreadyAdded) return;
-                                    updateHeroGallery([
-                                      ...heroGallery,
-                                      { url: p.url, title: p.label, description: "", caption: p.label },
-                                    ]);
-                                  }}
-                                  title={alreadyAdded ? "Already in Hero rotation" : `Add ${p.label}`}
-                                >
-                                  <img src={p.url} alt={p.label} />
-                                  <span>{alreadyAdded ? "Added" : p.label}</span>
-                                </button>
+                                <div className="existing-photo-tile" key={p.url}>
+                                  <button
+                                    type="button"
+                                    className={`existing-photo-option ${alreadyAdded ? "is-selected" : ""}`}
+                                    onClick={() => {
+                                      if (alreadyAdded) return;
+                                      updateHeroGallery([
+                                        ...heroGallery,
+                                        { url: p.url, title: p.label, description: "", caption: p.label },
+                                      ]);
+                                    }}
+                                    title={alreadyAdded ? "Already in Hero rotation" : `Add ${p.label}`}
+                                  >
+                                    <img src={p.url} alt={p.label} />
+                                    <span>{alreadyAdded ? "Added" : p.label}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="existing-photo-delete-btn"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      removePhotoEverywhere(p.url);
+                                    }}
+                                    title="Delete this image everywhere (click Save & Publish to apply)"
+                                    aria-label={`Delete ${p.label}`}
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                </div>
                               );
                             })}
                           </div>
@@ -922,22 +983,35 @@ export default function Admin() {
                             {existingPhotos.map((p) => {
                               const alreadyAdded = aboutGallery.some((g) => g.url === p.url);
                               return (
-                                <button
-                                  type="button"
-                                  key={`about-pick-${p.url}`}
-                                  className={`existing-photo-option ${alreadyAdded ? "is-selected" : ""}`}
-                                  onClick={() => {
-                                    if (alreadyAdded) return;
-                                    updateAboutGallery([
-                                      ...aboutGallery,
-                                      { url: p.url, title: p.label, description: "", caption: p.label },
-                                    ]);
-                                  }}
-                                  title={alreadyAdded ? "Already in About reel" : `Add ${p.label}`}
-                                >
-                                  <img src={p.url} alt={p.label} />
-                                  <span>{alreadyAdded ? "Added" : p.label}</span>
-                                </button>
+                                <div className="existing-photo-tile" key={`about-pick-${p.url}`}>
+                                  <button
+                                    type="button"
+                                    className={`existing-photo-option ${alreadyAdded ? "is-selected" : ""}`}
+                                    onClick={() => {
+                                      if (alreadyAdded) return;
+                                      updateAboutGallery([
+                                        ...aboutGallery,
+                                        { url: p.url, title: p.label, description: "", caption: p.label },
+                                      ]);
+                                    }}
+                                    title={alreadyAdded ? "Already in About reel" : `Add ${p.label}`}
+                                  >
+                                    <img src={p.url} alt={p.label} />
+                                    <span>{alreadyAdded ? "Added" : p.label}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="existing-photo-delete-btn"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      removePhotoEverywhere(p.url);
+                                    }}
+                                    title="Delete this image everywhere (click Save & Publish to apply)"
+                                    aria-label={`Delete ${p.label}`}
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                </div>
                               );
                             })}
                           </div>

@@ -871,7 +871,12 @@
   overflow-y: auto;
 }
 
+.existing-photo-tile {
+  position: relative;
+}
+
 .existing-photo-option {
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -882,6 +887,30 @@
   cursor: pointer;
   text-align: left;
   transition: border-color 0.18s, transform 0.15s;
+}
+
+.existing-photo-delete-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(220, 38, 38, 0.92);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+  transition: transform 0.15s, background 0.15s;
+  z-index: 2;
+}
+
+.existing-photo-delete-btn:hover {
+  background: #b91c1c;
+  transform: scale(1.08);
 }
 
 .existing-photo-option:hover,
