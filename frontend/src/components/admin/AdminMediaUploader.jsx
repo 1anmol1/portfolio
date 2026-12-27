@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Upload, Plus, Trash2, ArrowUp, ArrowDown, Star, Loader2 } from "lucide-react";
 import { uploadImage } from "../../utils/api";
+import { getCleanImageAlt } from "../../utils/imageAlt";
 
 const formatBytes = (bytes) => {
   if (!bytes || !Number.isFinite(bytes)) return "";
@@ -40,9 +41,9 @@ export default function AdminMediaUploader({
         totalOut += res.compressedBytes || 0;
         uploaded.push({
           url: res.url,
-          title: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
+          title: "",
           description: "",
-          caption: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
+          caption: "",
         });
       }
       if (totalIn > 0 && totalOut > 0) {
@@ -161,7 +162,14 @@ export default function AdminMediaUploader({
             {safeImages.map((img, idx) => (
               <div className="media-row-card" key={`${img.url.slice(0, 36)}-${idx}`}>
                 <div className="media-row-thumb">
-                  <img src={img.url} alt={img.title || img.caption || `Photo ${idx + 1}`} />
+                  <img
+                    src={img.url}
+                    alt={getCleanImageAlt(
+                      img.title || img.caption,
+                      folder.split("/")[0].replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+                      idx
+                    )}
+                  />
                   {idx === 0 && multiple && <span className="media-cover-badge">Cover</span>}
                 </div>
 

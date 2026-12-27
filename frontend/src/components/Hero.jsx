@@ -6,6 +6,7 @@ import { PortfolioContext } from "../App";
 import AnimatedCounter from "./AnimatedCounter";
 import { renderRichText } from "./RichText";
 import { getResumeDownloadUrl, getResumeFilename } from "../utils/resume";
+import { getCleanImageAlt } from "../utils/imageAlt";
 
 function Hero() {
   const { portfolioData } = useContext(PortfolioContext);
@@ -13,18 +14,19 @@ function Hero() {
   const heroImages = useMemo(() => {
     const list = [];
     if (Array.isArray(heroPhoto?.images)) {
-      heroPhoto.images.forEach((img) => {
+      heroPhoto.images.forEach((img, idx) => {
         const url = typeof img === "string" ? img.trim() : String(img?.url || "").trim();
         if (!url) return;
-        const alt =
-          (typeof img === "object" && (img.title || img.caption || img.alt)) ||
-          heroPhoto?.alt ||
-          portfolioData.name;
+        const rawAlt = typeof img === "object" ? img.title || img.caption || img.alt : "";
+        const alt = getCleanImageAlt(rawAlt, `${portfolioData.name || "Hero"} Hero`, idx);
         list.push({ url, alt });
       });
     }
     if (list.length === 0 && heroPhoto?.url) {
-      list.push({ url: heroPhoto.url, alt: heroPhoto.alt || portfolioData.name });
+      list.push({
+        url: heroPhoto.url,
+        alt: getCleanImageAlt(heroPhoto.alt, `${portfolioData.name || "Hero"} Hero`, 0),
+      });
     }
     return list;
   }, [heroPhoto, portfolioData.name]);

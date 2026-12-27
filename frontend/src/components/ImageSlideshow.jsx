@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Expand, X, Images } from "lucide-react";
+import { getCleanImageAlt, isNoisyImageLabel } from "../utils/imageAlt";
 
 export function ImageSlideshow({
   images = [],
@@ -122,7 +123,7 @@ export function ImageSlideshow({
           <motion.img
             key={`${current.url}-${safeIndex}`}
             src={current.url}
-            alt={current.title || title || "Slide"}
+            alt={getCleanImageAlt(current.title, title || "Gallery", safeIndex)}
             className="slideshow-img"
             initial={{ opacity: 0.2, scale: 1.03 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -212,7 +213,7 @@ export function ImageSlideshow({
               onClick={() => setIndex(i)}
               title={img.title || `Photo ${i + 1}`}
             >
-              <img src={img.url} alt={img.title || `Thumbnail ${i + 1}`} />
+              <img src={img.url} alt={getCleanImageAlt(img.title, title || "Gallery", i)} />
             </button>
           ))}
         </div>
@@ -246,7 +247,11 @@ export function ImageSlideshow({
                     <X size={20} />
                   </button>
 
-                  <img src={current.url} alt={current.title || title} className="lightbox-img" />
+                  <img
+                    src={current.url}
+                    alt={getCleanImageAlt(current.title, title || "Gallery", safeIndex)}
+                    className="lightbox-img"
+                  />
 
                   {count > 1 && (
                     <>
@@ -271,7 +276,11 @@ export function ImageSlideshow({
 
                   <div className="lightbox-meta" style={{ flexDirection: "column", alignItems: "center", textAlign: "center", gap: 4 }}>
                     <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                      <strong>{current.title || title}</strong>
+                      <strong>
+                        {isNoisyImageLabel(current.title)
+                          ? title || `Image ${safeIndex + 1}`
+                          : current.title}
+                      </strong>
                       {count > 1 && (
                         <span className="lightbox-count">
                           {safeIndex + 1} / {count}

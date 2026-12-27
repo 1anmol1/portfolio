@@ -6,19 +6,17 @@ import { PortfolioContext } from "../App";
 import { saveHomeScroll } from "../utils/visited";
 import { SectionTitle, collectSkillTerms, formatScore, renderRichText } from "./RichText";
 import SectionPhoto from "./SectionPhoto";
+import { getCleanImageAlt } from "../utils/imageAlt";
 
 function collectAboutSlides(portfolioData) {
   const seen = new Set();
   const slides = [];
-  const push = (img, fallbackAlt = "") => {
+  const push = (img, fallbackSection = "About", idx = 0) => {
     const url = typeof img === "string" ? img.trim() : String(img?.url || "").trim();
     if (!url || seen.has(url)) return;
     seen.add(url);
-    const alt =
-      (typeof img === "object" && (img.title || img.caption || img.alt)) ||
-      fallbackAlt ||
-      portfolioData.name ||
-      "Portfolio image";
+    const rawAlt = typeof img === "object" ? img.title || img.caption || img.alt : "";
+    const alt = getCleanImageAlt(rawAlt, fallbackSection, idx);
     slides.push({ url, alt });
   };
 
@@ -28,33 +26,33 @@ function collectAboutSlides(portfolioData) {
   }
 
   if (Array.isArray(aboutMeta.images) && aboutMeta.images.length > 0) {
-    aboutMeta.images.forEach((img) => push(img, portfolioData.name));
+    aboutMeta.images.forEach((img, i) => push(img, "About", i));
   } else if (aboutMeta.url) {
-    push(aboutMeta, portfolioData.name);
+    push(aboutMeta, "About", 0);
   }
 
   if (aboutMeta.includePortfolioPhotos === true) {
     (portfolioData.achievements || [])
       .filter((a) => a.visible !== false)
-      .forEach((a) => (a.images || []).forEach((img) => push(img, a.title)));
+      .forEach((a) => (a.images || []).forEach((img, i) => push(img, a.title || "Achievement", i)));
     (portfolioData.projects || [])
       .filter((p) => p.visible !== false)
       .forEach((p) => {
-        (p.images || []).forEach((img) => push(img, p.name));
-        if (p.image) push(p.image, p.name);
+        (p.images || []).forEach((img, i) => push(img, p.name || "Project", i));
+        if (p.image) push(p.image, p.name || "Project", 0);
       });
     (portfolioData.experience || [])
       .filter((e) => e.visible !== false)
-      .forEach((e) => (e.images || []).forEach((img) => push(img, e.company)));
+      .forEach((e) => (e.images || []).forEach((img, i) => push(img, e.company || "Experience", i)));
     (portfolioData.education || [])
       .filter((e) => e.visible !== false)
-      .forEach((e) => (e.images || []).forEach((img) => push(img, e.school)));
+      .forEach((e) => (e.images || []).forEach((img, i) => push(img, e.school || "Education", i)));
     (portfolioData.customSections || [])
       .filter((s) => s.visible !== false)
       .forEach((s) =>
         (s.items || [])
           .filter((it) => it.visible !== false)
-          .forEach((it) => (it.images || []).forEach((img) => push(img, it.title)))
+          .forEach((it) => (it.images || []).forEach((img, i) => push(img, it.title || s.label || "Gallery", i)))
       );
   }
 

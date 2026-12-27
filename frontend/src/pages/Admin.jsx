@@ -45,6 +45,7 @@ import {
   verifyAdminToken,
 } from "../utils/api";
 import { ICON_OPTIONS } from "../utils/iconMap";
+import { getCleanImageAlt } from "../utils/imageAlt";
 import AdminMediaUploader from "../components/admin/AdminMediaUploader";
 import {
   CustomFieldsEditor,
@@ -423,29 +424,40 @@ export default function Admin() {
     };
 
     Object.entries(draft.sectionPhotos || {}).forEach(([secKey, photo]) => {
-      if (photo?.url) push(photo.url, photo.caption || `${secKey} photo`);
+      const secLabel = secKey.charAt(0).toUpperCase() + secKey.slice(1);
+      if (photo?.url) push(photo.url, getCleanImageAlt(photo.caption, secLabel, 0));
       if (Array.isArray(photo?.images)) {
         photo.images.forEach((img, idx) =>
-          push(img?.url, img?.title || img?.caption || `${secKey} photo #${idx + 1}`)
+          push(img?.url, getCleanImageAlt(img?.title || img?.caption, secLabel, idx))
         );
       }
     });
     (draft.projects || []).forEach((p) => {
-      if (p.image) push(p.image, p.name);
-      (p.images || []).forEach((img, i) => push(img.url, img.caption || `${p.name} #${i + 1}`));
+      if (p.image) push(p.image, getCleanImageAlt("", p.name || "Project", 0));
+      (p.images || []).forEach((img, i) =>
+        push(img.url, getCleanImageAlt(img.title || img.caption, p.name || "Project", i))
+      );
     });
     (draft.achievements || []).forEach((a) => {
-      (a.images || []).forEach((img, i) => push(img.url, img.caption || `${a.title} #${i + 1}`));
+      (a.images || []).forEach((img, i) =>
+        push(img.url, getCleanImageAlt(img.title || img.caption, a.title || "Achievement", i))
+      );
     });
     (draft.education || []).forEach((e) => {
-      (e.images || []).forEach((img, i) => push(img.url, img.caption || `${e.school} #${i + 1}`));
+      (e.images || []).forEach((img, i) =>
+        push(img.url, getCleanImageAlt(img.title || img.caption, e.school || "Education", i))
+      );
     });
     (draft.experience || []).forEach((e) => {
-      (e.images || []).forEach((img, i) => push(img.url, img.caption || `${e.company} #${i + 1}`));
+      (e.images || []).forEach((img, i) =>
+        push(img.url, getCleanImageAlt(img.title || img.caption, e.company || "Experience", i))
+      );
     });
     (draft.customSections || []).forEach((cs) => {
       (cs.items || []).forEach((it) => {
-        (it.images || []).forEach((img, i) => push(img.url, img.caption || `${it.title} #${i + 1}`));
+        (it.images || []).forEach((img, i) =>
+          push(img.url, getCleanImageAlt(img.title || img.caption, it.title || cs.label || "Gallery", i))
+        );
       });
     });
     return list;
