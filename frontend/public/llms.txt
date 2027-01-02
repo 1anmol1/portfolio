@@ -8,7 +8,6 @@
 - Location: Kolhapur, Maharashtra, India
 - LinkedIn: https://www.linkedin.com/in/patil-anmol/
 - GitHub: https://github.com/1anmol1
-- LeetCode: https://leetcode.com/u/1anmol1/
 - Resume PDF: /Anmol_Patil_Resume_Sept_26.pdf
 
 ## Summary
