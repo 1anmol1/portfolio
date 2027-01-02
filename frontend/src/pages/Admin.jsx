@@ -1811,14 +1811,6 @@ export default function Admin() {
                       onChange={(e) => updateDraft({ contact: { ...(draft.contact || {}), github: e.target.value } })}
                     />
                   </div>
-                  <div className="admin-field span-2">
-                    <label>LeetCode URL</label>
-                    <input
-                      className="admin-input"
-                      value={draft.contact?.leetcode || ""}
-                      onChange={(e) => updateDraft({ contact: { ...(draft.contact || {}), leetcode: e.target.value } })}
-                    />
-                  </div>
                 </div>
               </div>
 
