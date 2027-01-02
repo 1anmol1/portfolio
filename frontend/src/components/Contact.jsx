@@ -1,7 +1,7 @@
 import React, { useContext, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Code2, Copy, Download, ExternalLink, FileText, Mail, MapPin, Phone } from "lucide-react";
+import { Copy, Download, ExternalLink, FileText, Mail, MapPin, Phone } from "lucide-react";
 import { FaGithub, FaLinkedin } from "react-icons/fa";
 import { PortfolioContext } from "../App";
 import { SectionTitle, renderRichText } from "./RichText";
@@ -58,7 +58,6 @@ function Contact({ meta }) {
   const socialLinks = [
     contact.linkedin && { label: "LinkedIn", href: contact.linkedin, icon: <FaLinkedin size={15} /> },
     contact.github && { label: "GitHub", href: contact.github, icon: <FaGithub size={15} /> },
-    contact.leetcode && { label: "LeetCode", href: contact.leetcode, icon: <Code2 size={15} /> },
     ...(Array.isArray(contact.extraLinks)
       ? contact.extraLinks
           .filter((l) => l.visible !== false && l.label && l.url)
